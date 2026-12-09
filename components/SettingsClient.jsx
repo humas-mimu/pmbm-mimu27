@@ -1,10 +1,10 @@
 'use client';
 import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { CalendarClock, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { MAX_WAVES, isoToWibInput, normalizeWaves, wibInputToIso } from '@/lib/registration';
 import { Field, Logo } from './ui';
 import LoadingOverlay from './LoadingOverlay';
+import { useNavigate } from '@/lib/useNavigate';
 
 // Logo diperkecil lalu disimpan sebagai data URL (tidak perlu storage terpisah, dan aman untuk tiket PNG)
 function fileToLogo(file) {
@@ -59,7 +59,7 @@ function fileToFavicon(file) {
 
 export default function SettingsClient({ initial }) {
   const [f, setF] = useState({ ...initial, instagram_url: initial.instagram_url || '', tiktok_url: initial.tiktok_url || '', whatsapp_group_link: initial.whatsapp_group_link || '', logo_url: initial.logo_url || null, favicon_url: initial.favicon_url || null });
-  const router = useRouter();
+  const { refresh, pending } = useNavigate();
   // Jadwal gelombang: di form dipegang sebagai teks WIB (datetime-local), dikonversi ke ISO UTC saat simpan
   const toRows = (list) => normalizeWaves(list).map((w) => ({ name: w.name, open: isoToWibInput(w.open_at), close: isoToWibInput(w.close_at) }));
   const [schedOn, setSchedOn] = useState(!!initial.registration_schedule_enabled);
@@ -67,7 +67,8 @@ export default function SettingsClient({ initial }) {
   const setWave = (i, k, v) => setWaves((p) => p.map((w, j) => (j === i ? { ...w, [k]: v } : w)));
   const addWave = () => setWaves((p) => [...p, { name: `Gelombang ${p.length + 1}`, open: '', close: '' }]);
   const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = saving || pending;   // + menunggu tampilan (header/logo/judul) selesai diperbarui dari server
   const msgRef = useRef(null);
   const show = (m) => { setMsg(m); setTimeout(() => msgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); };
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -87,7 +88,7 @@ export default function SettingsClient({ initial }) {
   async function save(e) {
     e.preventDefault(); setMsg(null);
     const payloadWaves = waves.map((w) => ({ name: w.name, open_at: wibInputToIso(w.open), close_at: wibInputToIso(w.close) }));
-    setBusy(true);
+    setSaving(true);
     try {
       const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, registration_schedule_enabled: schedOn, registration_waves: payloadWaves }) });
       const j = await r.json().catch(() => ({}));
@@ -96,10 +97,10 @@ export default function SettingsClient({ initial }) {
         setSchedOn(!!d.registration_schedule_enabled); setWaves(toRows(d.registration_waves));
         setF((p) => ({ ...p, ...d, instagram_url: d.instagram_url || '', tiktok_url: d.tiktok_url || '', whatsapp_group_link: d.whatsapp_group_link || '', logo_url: d.logo_url || null, favicon_url: d.favicon_url || null }));
         show({ ok: true, t: `Pengaturan berhasil disimpan ke database.${d.whatsapp_group_link ? ` Link grup: ${d.whatsapp_group_link}` : ' (Link grup WhatsApp kosong)'}` });
-        router.refresh();
+        refresh();
       } else show({ ok: false, t: `Gagal menyimpan (kode ${r.status}): ${j.error || 'terjadi kesalahan.'}` });
     } catch { show({ ok: false, t: 'Tidak dapat terhubung ke server.' }); }
-    finally { setBusy(false); }
+    finally { setSaving(false); }
   }
 
   return (

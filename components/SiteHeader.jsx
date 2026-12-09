@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import LoadingOverlay from './LoadingOverlay';
+import { useNavigate } from '@/lib/useNavigate';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ClipboardList, FileText, Home, LayoutDashboard, LogIn, LogOut, Menu, Search, Settings, Share2, Shirt, Users, X } from 'lucide-react';
 import { Logo } from './ui';
@@ -8,6 +10,8 @@ import { Logo } from './ui';
 export default function SiteHeader({ settings, user }) {
   const path = usePathname();
   const router = useRouter();
+  const { go, pending } = useNavigate();
+  const [leaving, setLeaving] = useState(false);
   const [open, setOpen] = useState(false);     // menu HP
   const [acc, setAcc] = useState(false);       // dropdown akun
   const accRef = useRef(null);
@@ -46,15 +50,19 @@ export default function SiteHeader({ settings, user }) {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, []);
 
+  // Header tidak dilepas saat pindah halaman, jadi `leaving` harus dimatikan sendiri begitu navigasi selesai.
+  const [navStarted, setNavStarted] = useState(false);
+  useEffect(() => { if (leaving && navStarted && !pending) { setLeaving(false); setNavStarted(false); } }, [leaving, navStarted, pending]);
   async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    setOpen(false); setAcc(false);
-    router.push('/login');
-    router.refresh();
+    setLeaving(true); setOpen(false); setAcc(false);
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+    go('/login');
+    setNavStarted(true);   // dibatch dengan pending=true -> tidak ada celah tanpa animasi
   }
 
   return (
     <>
+    <LoadingOverlay open={leaving} title="Keluar" messages={['Mengakhiri sesi…', 'Kembali ke halaman login…']} />
     <header className="no-print sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur">
       <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
         <div className="flex h-16 items-center justify-between gap-3 sm:h-20">

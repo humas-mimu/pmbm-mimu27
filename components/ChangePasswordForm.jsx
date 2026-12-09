@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import LoadingOverlay from './LoadingOverlay';
+import { useNavigate } from '@/lib/useNavigate';
 import { Eye, EyeOff, KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react';
 
 function PwField({ label, value, onChange, autoComplete, hint }) {
@@ -21,31 +22,35 @@ function PwField({ label, value, onChange, autoComplete, hint }) {
 }
 
 export default function ChangePasswordForm({ name, forced }) {
-  const router = useRouter();
+  const { go, pending } = useNavigate();
   const [f, setF] = useState({ current: '', next: '', again: '' });
   const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [leaving, setLeaving] = useState(false);   // true = proses logout (tetap true sampai halaman berganti)
+  const busy = sending || leaving || pending;
 
   async function submit(e) {
     e.preventDefault(); setErr('');
     if (f.next.length < 8) return setErr('Password baru minimal 8 karakter.');
     if (f.next !== f.again) return setErr('Konfirmasi password baru tidak sama.');
-    setBusy(true);
+    setSending(true);
     try {
       const r = await fetch('/api/auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current_password: f.current, new_password: f.next }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error || 'Gagal mengganti password.'); return; }
-      router.push('/dashboard'); router.refresh();
+      go('/dashboard');
     } catch { setErr('Tidak dapat terhubung ke server.'); }
-    finally { setBusy(false); }
+    finally { setSending(false); }
   }
   async function logout() {
+    setLeaving(true);
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    router.push('/login'); router.refresh();
+    go('/login');   // overlay tetap tampil sampai /login siap; komponen ini lalu dilepas
   }
 
   return (
     <div className="mx-auto max-w-md py-4 sm:py-8">
+      <LoadingOverlay open={busy} title={leaving ? 'Keluar' : 'Menyimpan password'} messages={leaving ? ['Mengakhiri sesi…'] : ['Memeriksa password…', 'Menyimpan password baru…', 'Menyiapkan dashboard…']} />
       <form onSubmit={submit} className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
         <div className="space-y-2 text-center">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-700"><KeyRound size={28} /></div>

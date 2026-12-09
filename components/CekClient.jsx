@@ -39,7 +39,7 @@ export default function CekClient({ settings }) {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) setErr(j.error || 'Terjadi kesalahan.'); else setR(j.registrant);
     } catch { setErr('Tidak dapat terhubung ke server.'); }
-    finally { setBusy(false); loadCaptcha(); }   // tiap soal hanya sekali pakai: selalu minta soal baru
+    finally { await loadCaptcha(); setBusy(false); }   // tiap soal hanya sekali pakai: soal baru ikut ditunggu, baru animasi selesai
   }
   async function download() {
     setDl(true);

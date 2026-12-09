@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   AlertTriangle, ArrowLeft, BookOpenCheck, ClipboardCheck, GraduationCap, Globe, Loader2, LogOut,
   MessageCircle, RotateCcw, School, Send, ShieldAlert, Type, UserCheck, UserCog,
@@ -12,6 +11,7 @@ import { Field, Modal } from './ui';
 import AddressFields from './AddressFields';
 import Combo from './Combo';
 import LoadingOverlay from './LoadingOverlay';
+import { useNavigate } from '@/lib/useNavigate';
 import SuccessPanel from './SuccessPanel';
 import { ClosedPanel, ScheduleNotice, useRegistrationGate } from './RegistrationGate';
 
@@ -48,7 +48,7 @@ function Pill({ active, onClick, children }) {
 }
 
 export default function RegistrationForm({ staff = null, settings, mode = 'create', initial = null, registrantId = null, serverNow = 0 }) {
-  const router = useRouter();
+  const { go, refresh, pending } = useNavigate();
   const isEdit = mode === 'edit';
   // Jadwal gelombang: hanya mengunci formulir ONLINE publik. Petugas (offline) & mode edit tidak terkunci.
   const gate = useRegistrationGate(settings, serverNow);
@@ -57,7 +57,9 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
   const [form, setForm] = useState(start);
   const [trap, setTrap] = useState('');   // honeypot: manusia tidak pernah melihat/mengisinya, bot pengisi-semua-kolom mengisinya
   const [errors, setErrors] = useState({});
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [leaving, setLeaving] = useState(false);   // petugas sedang logout
+  const busy = sending || leaving || pending;      // pending = menunggu halaman tujuan / data terbaru dari server
   const [dup, setDup] = useState(null);
   const [done, setDone] = useState(null);
   const [serverError, setServerError] = useState('');
@@ -101,7 +103,7 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
       setTimeout(() => document.querySelector('[data-error="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
       return;
     }
-    setBusy(true);
+    setSending(true);
     try {
       const res = await fetch(isEdit ? `/api/registrants/${registrantId}` : '/api/register', {
         method: isEdit ? 'PATCH' : 'POST',
@@ -112,13 +114,13 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
       if (res.status === 409 && j.error === 'NIK_DUPLICATE') { setDup(j.duplicate || {}); return; }
       if (res.status === 422) { setErrors(j.errors || {}); setServerError(j.error || ''); return; }
       if (!res.ok) { setServerError(j.error || 'Terjadi kesalahan. Coba lagi.'); return; }
-      if (isEdit) { router.push('/dashboard/rekap'); router.refresh(); return; }
+      if (isEdit) { go('/dashboard/rekap'); return; }   // overlay tetap tampil sampai Rekap siap
       setDone(j.registrant);
       window.scrollTo({ top: 0 });
     } catch {
       setServerError('Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.');
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   }
 
@@ -127,8 +129,10 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function logoutStaff() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.refresh();
+    setLeaving(true);
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+    refresh();
+    setLeaving(false);
   }
 
   // ---------- Gerbang konfirmasi jalur OFFLINE ----------
@@ -136,6 +140,7 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
   if (staff && !confirmed) {
     return (
       <div className="w-full py-2 sm:py-6">
+        <LoadingOverlay open={busy} title="Keluar" messages={['Mengakhiri sesi petugas…', 'Menyiapkan formulir online…']} />
         <div className="w-full overflow-hidden rounded-3xl border-2 border-amber-300 bg-white shadow-xl">
           <div className="flex items-center gap-4 bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-5 text-white sm:px-8">
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20"><ShieldAlert size={28} /></div>

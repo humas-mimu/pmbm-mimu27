@@ -1,24 +1,25 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2, LockKeyhole, LogIn } from 'lucide-react';
 import LoadingOverlay from './LoadingOverlay';
+import { useNavigate } from '@/lib/useNavigate';
 
 export default function LoginForm() {
-  const router = useRouter();
+  const { go, pending } = useNavigate();
   const [f, setF] = useState({ username: '', password: '' });
   const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);   // menunggu jawaban server
+  const busy = sending || pending;                   // + menunggu halaman tujuan selesai dimuat
   const [show, setShow] = useState(false);
   async function submit(e) {
-    e.preventDefault(); setErr(''); setBusy(true);
+    e.preventDefault(); setErr(''); setSending(true);
     try {
       const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error || 'Login gagal.'); return; }
-      router.push(j.must_change_password ? '/ganti-password' : '/dashboard'); router.refresh();
+      go(j.must_change_password ? '/ganti-password' : '/dashboard');   // animasi tetap jalan sampai halaman tujuan siap
     } catch { setErr('Tidak dapat terhubung ke server.'); }
-    finally { setBusy(false); }
+    finally { setSending(false); }
   }
   return (
     <div className="mx-auto max-w-md py-4 sm:py-8">

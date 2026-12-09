@@ -7,7 +7,7 @@ import { generateRegistrationId } from '@/lib/regid';
 import { readJson } from '@/lib/http';
 import { limited } from '@/lib/ratelimit';
 import { getSettings } from '@/lib/settings';
-import { getRegistrationStatus } from '@/lib/registration';
+import { getRegistrationStatus, pickWaveName } from '@/lib/registration';
 export const dynamic = 'force-dynamic';
 
 const DUP_COLS = 'nama_siswa,registration_id,program_kelas,created_at';
@@ -44,8 +44,9 @@ export async function POST(req) {
 
   // Jadwal gelombang: pendaftaran ONLINE ditolak server bila di luar waktu (blur di browser saja tidak cukup).
   // Petugas yang login (jalur OFFLINE) tidak dibatasi jadwal.
+  const settings = await getSettings();
   if (!user) {
-    const st = getRegistrationStatus(await getSettings(), Date.now());
+    const st = getRegistrationStatus(settings, Date.now());
     if (st.state !== 'open') {
       return NextResponse.json({
         error: st.state === 'upcoming'
@@ -76,6 +77,7 @@ export async function POST(req) {
     is_akta_kelahiran: user ? !!body.is_akta_kelahiran : false,
     is_ktp_ortu: user ? !!body.is_ktp_ortu : false,
     is_kk: user ? !!body.is_kk : false,
+    gelombang: pickWaveName(settings, Date.now()),   // dicatat SERVER (bukan dari browser); tetap walau jadwal diubah kemudian
   };
 
   // ID acak: bila kebetulan kembar (sangat jarang) buat ulang, bukan dianggap NIK ganda.
@@ -87,6 +89,11 @@ export async function POST(req) {
       .select().single();
     if (!res.error) { saved = res.data; error = null; break; }
     error = res.error;
+    // Migrasi 009 belum dijalankan (kolom gelombang belum ada): jangan gagalkan pendaftaran, simpan tanpa gelombang.
+    if (/gelombang/.test(error.message || '') && 'gelombang' in base) {
+      console.warn('POST /api/register: kolom gelombang belum ada. Jalankan supabase/migrations/009_gelombang.sql.');
+      delete base.gelombang; continue;
+    }
     if (error.code === '23505' && /registration_id/.test(`${error.message} ${error.details || ''}`)) continue;
     break;
   }

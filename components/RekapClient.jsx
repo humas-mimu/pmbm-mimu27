@@ -128,11 +128,11 @@ export default function RekapClient({ role }) {
         <table className="min-w-full">
           <thead>
             <tr>
-              {['ID', 'Jalur', 'Program', 'Nama Siswa', 'NIK Siswa', 'TTL', 'JK', 'Agama', 'Asal Sekolah', 'Alamat', 'Ayah / NIK', 'Ibu / NIK', 'Wali', 'No. HP', 'Akta', 'KTP Ortu', 'KK', 'Waktu Daftar', 'Aksi'].map((h) => <th key={h} className="th">{h}</th>)}
+              {['ID', 'Jalur', 'Program', 'Nama Siswa', 'NIK Siswa', 'TTL', 'JK', 'Agama', 'Asal Sekolah', 'Alamat', 'Ayah / NIK', 'Ibu / NIK', 'Wali', 'No. HP', 'Akta', 'KTP Ortu', 'KK', 'Waktu Daftar', 'Gelombang', 'Aksi'].map((h) => <th key={h} className="th">{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {shown.length === 0 && <tr><td colSpan={19} className="p-8 text-center text-sm text-slate-500">Tidak ada data.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={20} className="p-8 text-center text-sm text-slate-500">Tidak ada data.</td></tr>}
             {shown.map((r) => {
               const cnt = [r.is_akta_kelahiran, r.is_ktp_ortu, r.is_kk].filter(Boolean).length;
               return (
@@ -157,6 +157,7 @@ export default function RekapClient({ role }) {
                     </td>
                   ))}
                   <td className="td">{fmtDateTime(r.created_at)}</td>
+                  <td className="td whitespace-nowrap font-semibold">{r.gelombang || <span className="font-normal text-slate-400">-</span>}</td>
                   <td className="td">
                     <div className="flex gap-1.5">
                       {cnt > 0

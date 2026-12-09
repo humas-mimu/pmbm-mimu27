@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { requireUser } from '@/lib/auth';
 import { cleanRegistrant } from '@/lib/validate';
+import { getSettings } from '@/lib/settings';
+import { normalizeWaves } from '@/lib/registration';
 export const dynamic = 'force-dynamic';
 
 const bool = (v) => !!v;
@@ -30,14 +32,34 @@ export async function PATCH(req, { params }) {
         ...data,
         is_akta_kelahiran: bool(b.is_akta_kelahiran), is_ktp_ortu: bool(b.is_ktp_ortu), is_kk: bool(b.is_kk),
       };
+      // Gelombang hanya berubah bila dikirim (dropdown di form edit). Tidak dikirim = isi lama dibiarkan.
+      if (Object.prototype.hasOwnProperty.call(b, 'gelombang')) {
+        const g = String(b.gelombang ?? '').replace(/\s+/g, ' ').trim();
+        if (g) {
+          // Boleh: nama gelombang yang disetting Admin, atau isi yang SUDAH tersimpan di data ini (mis. gelombang lama yang sudah dihapus dari setting).
+          const names = normalizeWaves((await getSettings()).registration_waves).map((w) => w.name);
+          let ok = names.includes(g);
+          if (!ok) {
+            const { data: cur } = await db().from('registrants').select('gelombang').eq('id', params.id).maybeSingle();
+            ok = cur?.gelombang === g;
+          }
+          if (!ok) return NextResponse.json({ error: 'Gelombang tidak valid.', errors: { gelombang: 'Pilih gelombang dari daftar' } }, { status: 422 });
+        }
+        patch.gelombang = g || null;
+      }
       break;
     }
     default:
       return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
   }
 
-  const { data: saved, error } = await db()
+  let { data: saved, error } = await db()
     .from('registrants').update({ ...patch, updated_at: now }).eq('id', params.id).select().maybeSingle();
+  if (error && 'gelombang' in patch && /gelombang/.test(error.message || '')) {
+    // Migrasi 009 belum dijalankan: simpan perubahan lain dulu agar edit tidak macet.
+    const { gelombang: _skip, ...rest } = patch;
+    ({ data: saved, error } = await db().from('registrants').update({ ...rest, updated_at: now }).eq('id', params.id).select().maybeSingle());
+  }
   if (error) {
     if (error.code === '23505') {
       const { data: dup } = await db().from('registrants')

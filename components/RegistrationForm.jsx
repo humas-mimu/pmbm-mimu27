@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle, ArrowLeft, BookOpenCheck, ClipboardCheck, GraduationCap, Globe, Loader2, LogOut,
@@ -12,6 +12,7 @@ import AddressFields from './AddressFields';
 import Combo from './Combo';
 import LoadingOverlay from './LoadingOverlay';
 import { useNavigate } from '@/lib/useNavigate';
+import { normalizeWaves } from '@/lib/registration';
 import SuccessPanel from './SuccessPanel';
 import { ClosedPanel, ScheduleNotice, useRegistrationGate } from './RegistrationGate';
 
@@ -20,6 +21,7 @@ const EMPTY = {
   asal_sekolah: '', rt: '', rw: '', jalan_dusun: '', desa_kelurahan: '', kecamatan: '', kabupaten_kota: '', kode_pos: '',
   nama_ayah: '', nik_ayah: '', nama_ibu: '', nik_ibu: '', wali_siswa: '', nama_wali_lain: '', nik_wali: '', no_hp_wali: '',
   is_akta_kelahiran: false, is_ktp_ortu: false, is_kk: false,
+  gelombang: '',   // hanya dipakai mode edit (dropdown); saat daftar baru dicatat otomatis oleh server
 };
 const MAXLEN = { ...MAX_LEN, nik_siswa: 16, nik_ayah: 16, nik_ibu: 16, nik_wali: 16, no_hp_wali: 15 };
 
@@ -53,8 +55,14 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
   // Jadwal gelombang: hanya mengunci formulir ONLINE publik. Petugas (offline) & mode edit tidak terkunci.
   const gate = useRegistrationGate(settings, serverNow);
   const locked = !isEdit && !staff && gate.status.state !== 'open';
-  const start = initial ? { ...EMPTY, ...initial, nama_wali_lain: initial.nama_wali_lain || '', nik_wali: initial.nik_wali || '' } : EMPTY;
+  const start = initial ? { ...EMPTY, ...initial, nama_wali_lain: initial.nama_wali_lain || '', nik_wali: initial.nik_wali || '', gelombang: initial.gelombang || '' } : EMPTY;
   const [form, setForm] = useState(start);
+  // Pilihan dropdown Gelombang (mode edit): nama yang disetting Admin + isi yang sudah tersimpan (walau gelombangnya sudah dihapus dari setting).
+  const waveOptions = useMemo(() => {
+    const names = normalizeWaves(settings?.registration_waves).map((w) => w.name);
+    if (initial?.gelombang && !names.includes(initial.gelombang)) names.unshift(initial.gelombang);
+    return names;
+  }, [settings, initial]);
   const [trap, setTrap] = useState('');   // honeypot: manusia tidak pernah melihat/mengisinya, bot pengisi-semua-kolom mengisinya
   const [errors, setErrors] = useState({});
   const [sending, setSending] = useState(false);
@@ -218,7 +226,18 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
             </div>
 
             {isEdit ? (
-              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-900 sm:text-sm"><UserCog size={20} />Mode Edit Data Pendaftar</div>
+              <>
+                <div className="mt-4 flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-900 sm:text-sm"><UserCog size={20} />Mode Edit Data Pendaftar</div>
+                <div className="mt-3 rounded-2xl border border-slate-200 bg-white px-4 py-3" data-error={errors.gelombang ? 'true' : undefined}>
+                  <label className="plabel" htmlFor="gelombang">Gelombang Pendaftaran</label>
+                  <select id="gelombang" className="pinput" value={form.gelombang} onChange={(e) => set('gelombang', e.target.value)}>
+                    <option value="">— Belum ada / kosongkan —</option>
+                    {waveOptions.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  {errors.gelombang && <p className="mt-1 text-xs font-medium text-red-600">{errors.gelombang}</p>}
+                  <p className="mt-1 text-xs text-slate-500">Dicatat otomatis saat data masuk dan tidak berubah walau data diedit. Ubah di sini hanya bila perlu.</p>
+                </div>
+              </>
             ) : staff ? (
               <div className="mt-4 flex items-center gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950">
                 <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white"><UserCheck size={20} /></div>

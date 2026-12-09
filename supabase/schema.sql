@@ -75,6 +75,8 @@ create table if not exists registrants (
   ukuran_olahraga text,                  -- ukuran seragam: Kaos Olahraga
   ukuran_lain text,                      -- keterangan / lain-lain
 
+  gelombang text,                        -- nama gelombang saat data masuk (salinan teks, tidak berubah walau jadwal diubah); bisa diubah manual lewat Edit
+
   status text not null default 'ACTIVE' check (status in ('ACTIVE','CANCELLED')),
   cancel_reason text,
   input_by_user_id uuid references users(id),

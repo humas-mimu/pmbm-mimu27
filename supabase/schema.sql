@@ -14,6 +14,7 @@ create table if not exists school_settings (
   social_links jsonb not null default '[]'::jsonb,  -- daftar konten Instagram/TikTok/YouTube di Beranda
   uniform_sizes jsonb not null default '["5","6","7","7+","8","S","S+","M","L","XL","XXL"]'::jsonb,  -- jenis ukuran seragam (diubah Admin)
   price_config jsonb not null default '{}'::jsonb,  -- konfigurasi harga seragam dan perlengkapan (diatur Admin)
+  price_component_groups jsonb not null default '{}'::jsonb, -- kelompok ukuran/harga khusus komponen tambahan (rompi, jilbab, dll.)
   instagram_url text default 'https://www.instagram.com/mimu.buntaran',   -- footer "Kunjungi dan Follow" (kosong = disembunyikan)
   tiktok_url text default 'https://www.tiktok.com/@mimu.buntaran',
   whatsapp_group_link text,
@@ -190,6 +191,8 @@ on conflict (username) do nothing;
 
 alter table school_settings
   add column if not exists price_config jsonb not null default '{}'::jsonb;
+alter table school_settings
+  add column if not exists price_component_groups jsonb not null default '{}'::jsonb;
 
 create table if not exists registrant_bills (
   id uuid primary key default gen_random_uuid(),

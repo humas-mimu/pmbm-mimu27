@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { requireUser } from '@/lib/auth';
-import { calculateInvoice, createDefaultPriceConfig } from '@/lib/pricing';
+import { calculateInvoice, createDefaultPriceConfig, mergePriceComponentGroups } from '@/lib/pricing';
 import { getSizes } from '@/lib/uniform';
 export const dynamic = 'force-dynamic';
 
@@ -28,10 +28,15 @@ export async function POST(req) {
 
   let snapshot = null;
   if (!currentBill) {
-    const { data: settings, error } = await db().from('school_settings').select('uniform_sizes,price_config').eq('id', 1).maybeSingle();
-    if (error) return NextResponse.json({ error: 'Gagal membaca konfigurasi harga.' }, { status: 500 });
+    const { data: settings, error } = await db().from('school_settings').select('uniform_sizes,price_config,price_component_groups').eq('id', 1).maybeSingle();
+    if (error) {
+      const hint = /price_component_groups/.test(error.message || '') ? ' Jalankan supabase/migrations/013_price_component_groups.sql di Supabase SQL Editor.' : '';
+      return NextResponse.json({ error: `Gagal membaca konfigurasi harga.${hint}` }, { status: 500 });
+    }
     const sizes = getSizes(settings);
-    const config = settings?.price_config?.genders ? settings.price_config : createDefaultPriceConfig(sizes);
+    const config = settings?.price_config?.genders
+      ? mergePriceComponentGroups(settings.price_config, settings.price_component_groups, sizes)
+      : createDefaultPriceConfig(sizes);
     const invoice = calculateInvoice(registrant, config, sizes);
     if (!invoice.complete) return NextResponse.json({ error: 'Harga belum dapat dihitung. Periksa pengaturan Price dan ukuran siswa.', details: invoice.errors }, { status: 422 });
     snapshot = {

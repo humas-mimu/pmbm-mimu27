@@ -133,7 +133,7 @@ Setelah database versi sebelumnya aktif, jalankan `supabase/migrations/010_price
 
 ## Price dan Pelunasan
 - Menu **Price** (Admin, Penanggung Jawab, dan Koperasi) menyimpan harga Laki-laki dan Perempuan secara terpisah. Kelompok harga ukuran dapat ditentukan sendiri dan pilihan ukurannya mengikuti daftar **Jenis Ukuran** pada menu Ukuran Seragam.
-- Item seragam berpasangan memiliki harga **Atasan + Bawahan** yang dijumlahkan otomatis; setelan olahraga memakai kolom ukuran olahraga. Item dan harga perlengkapan dapat ditambah, diubah, atau dihapus.
+- Item seragam berpasangan memiliki harga **Atasan + Bawahan** yang dijumlahkan otomatis; setelan olahraga memakai kolom ukuran olahraga. Komponen tambahan (misalnya rompi/jilbab) juga memiliki kelompok harga per ukuran sendiri dan mengikuti **ukuran atasan/ukuran baju** pendaftar; kelompoknya dapat berbeda dari kelompok harga atasan seragam. Item dan harga perlengkapan dapat ditambah, diubah, atau dihapus.
 - Menu **Pelunasan** menampilkan pendaftar berstatus `ACTIVE`, dengan aksi preview A4, cetak A4, dan catat pembayaran. Admin, Penanggung Jawab, Guru, dan Koperasi dapat mencatat pembayaran; Keuangan hanya dapat melihat dan mencetak. Pembayaran `BAYAR` menerima nominal sebagian, sedangkan `LUNAS` otomatis mencatat sisa tagihan. Riwayat transaksi menyimpan nama petugas.
 - Jalankan `supabase/migrations/010_price_and_payments.sql` pada database yang sudah berjalan. Untuk instalasi baru, gunakan `supabase/schema.sql` terbaru.
 - Harga seragam dari PDF acuan hanya berupa harga satu set; PDF tidak memisahkan nominal atasan dan bawahan. Karena itu konfigurasi harga atasan/bawahan harus diisi Admin melalui menu Price sebelum tagihan bisa dibayar. Harga perlengkapan awal mengikuti daftar PDF acuan tahun pelajaran 2027/2028.
@@ -143,3 +143,14 @@ Setelah database versi sebelumnya aktif, jalankan `supabase/migrations/010_price
 ### Role KOPERASI, KEUANGAN, dan PENANGGUNG JAWAB (database lama)
 
 Untuk database yang sudah berjalan (termasuk yang sebelumnya menjalankan migration 011), jalankan `supabase/migrations/012_penanggung_jawab_role.sql` satu kali melalui Supabase SQL Editor. Migration ini memperbarui batas nilai `users.role` agar menerima kelima role sekaligus. Untuk instalasi baru, `supabase/schema.sql` terbaru sudah mencakup kelima role; tidak perlu menjalankan migration 012 secara terpisah.
+
+
+### Kelompok Harga Komponen Tambahan (V13)
+
+Untuk database Supabase yang sudah memakai aplikasi versi sebelumnya (V12 atau lebih lama), jalankan satu kali:
+
+```sql
+-- supabase/migrations/013_price_component_groups.sql
+```
+
+Migration ini menambahkan kolom JSONB `school_settings.price_component_groups` sebagai penyimpanan khusus kelompok ukuran dan harga komponen tambahan (misalnya rompi dan jilbab). Setelah migration berhasil, deploy source code V13. Untuk instalasi database baru, cukup jalankan `supabase/schema.sql` versi V13.

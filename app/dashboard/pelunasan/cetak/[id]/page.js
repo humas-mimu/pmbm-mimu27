@@ -6,7 +6,7 @@ import PrintButton from '@/components/PrintButton';
 import { db } from '@/lib/supabase';
 import { getUser } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
-import { calculateInvoice, createDefaultPriceConfig } from '@/lib/pricing';
+import { calculateInvoice, createDefaultPriceConfig, mergePriceComponentGroups } from '@/lib/pricing';
 import { getSizes } from '@/lib/uniform';
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +27,7 @@ export default async function PelunasanPrintPage({ params }) {
   if (!registrant) notFound();
   const [{ data: initialBill }, { data: settingsRow }] = await Promise.all([
     db().from('registrant_bills').select('*').eq('registrant_id', registrant.id).maybeSingle(),
-    db().from('school_settings').select('uniform_sizes,price_config').eq('id', 1).maybeSingle(),
+    db().from('school_settings').select('uniform_sizes,price_config,price_component_groups').eq('id', 1).maybeSingle(),
   ]);
   const bill = initialBill;
   let invoice;
@@ -45,7 +45,9 @@ export default async function PelunasanPrintPage({ params }) {
     };
   } else {
     const sizes = getSizes(settingsRow);
-    const config = settingsRow?.price_config?.genders ? settingsRow.price_config : createDefaultPriceConfig(sizes);
+    const config = settingsRow?.price_config?.genders
+      ? mergePriceComponentGroups(settingsRow.price_config, settingsRow.price_component_groups, sizes)
+      : createDefaultPriceConfig(sizes);
     invoice = calculateInvoice(registrant, config, sizes);
     // Belum ada pembayaran: pratinjau/cetak mengikuti konfigurasi Price terbaru.
     // Snapshot tagihan dibuat atomik saat pembayaran pertama dicatat.

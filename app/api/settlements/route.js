@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
 import { requireUser } from '@/lib/auth';
-import { calculateInvoice, createDefaultPriceConfig, formatRupiah } from '@/lib/pricing';
+import { calculateInvoice, createDefaultPriceConfig, formatRupiah, mergePriceComponentGroups } from '@/lib/pricing';
 import { getSizes } from '@/lib/uniform';
 export const dynamic = 'force-dynamic';
 
@@ -27,20 +27,24 @@ export async function GET() {
     fetchAll(() => db().from('registrants')
       .select('id,registration_id,nama_siswa,jenis_kelamin,ukuran_baju,ukuran_bawahan,ukuran_olahraga,gelombang,status,created_at')
       .eq('status', 'ACTIVE').order('created_at', { ascending: false }).order('id', { ascending: true })),
-    db().from('school_settings').select('uniform_sizes,price_config').eq('id', 1).maybeSingle(),
+    db().from('school_settings').select('uniform_sizes,price_config,price_component_groups').eq('id', 1).maybeSingle(),
     fetchAll(() => db().from('registrant_bills').select('*').order('id', { ascending: true })),
     fetchAll(() => db().from('payment_transactions').select('*').order('created_at', { ascending: true }).order('id', { ascending: true })),
   ]);
   const error = registrantsRes.error || settingsRes.error || billsRes.error || transactionsRes.error;
   if (error) {
-    const hint = /registrant_bills|payment_transactions|price_config/.test(error.message || '')
-      ? ' Jalankan supabase/migrations/010_price_and_payments.sql di Supabase SQL Editor.' : '';
+    const hint = /price_component_groups/.test(error.message || '')
+      ? ' Jalankan supabase/migrations/013_price_component_groups.sql di Supabase SQL Editor.'
+      : /registrant_bills|payment_transactions|price_config/.test(error.message || '')
+        ? ' Jalankan supabase/migrations/010_price_and_payments.sql di Supabase SQL Editor.' : '';
     return NextResponse.json({ error: `Gagal memuat data pelunasan.${hint}` }, { status: 500 });
   }
 
   const registrants = registrantsRes.data || [];
   const sizes = getSizes(settingsRes.data);
-  const config = settingsRes.data?.price_config?.genders ? settingsRes.data.price_config : createDefaultPriceConfig(sizes);
+  const config = settingsRes.data?.price_config?.genders
+    ? mergePriceComponentGroups(settingsRes.data.price_config, settingsRes.data.price_component_groups, sizes)
+    : createDefaultPriceConfig(sizes);
   // Tagihan yang belum pernah dibayar dihitung dari konfigurasi Price terbaru.
   // Snapshot baru dikunci oleh fungsi transaksi saat pembayaran pertama berhasil.
   const bills = new Map((billsRes.data || []).map((b) => [b.registrant_id, b]));

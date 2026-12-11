@@ -19,7 +19,7 @@ function Status({ value }) {
 }
 
 export default function SettlementClient({ settings, role = 'GURU' }) {
-  const canRecordPayment = ['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI'].includes(role);
+  const canRecordPayment = ['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI', 'KEUANGAN'].includes(role);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -87,7 +87,7 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
   return (
     <div className="space-y-5 pb-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Pelunasan</h1><p className="mt-1 text-sm text-slate-600">Data pendaftar aktif dan rincian tagihan perlengkapan sekolah.{canRecordPayment ? ' Pencatatan pembayaran tersedia untuk akun yang berwenang.' : ' Mode hanya lihat: akun KEUANGAN tidak dapat mencatat pembayaran.'}</p></div>
+        <div><h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Pelunasan</h1><p className="mt-1 text-sm text-slate-600">Data pendaftar aktif dan rincian tagihan perlengkapan sekolah.{canRecordPayment ? ' Pencatatan pembayaran tersedia untuk akun yang berwenang.' : ' Mode hanya lihat: akun GURU tidak dapat mencatat pembayaran.'}</p></div>
         <button onClick={load} className="btn-ghost !py-2"><RefreshCw size={15} />Muat Ulang</button>
       </div>
 
@@ -111,17 +111,18 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="min-w-full">
           <thead><tr>
-            {['ID', 'NAMA', 'L/P', 'HARGA SERAGAM', 'HARGA PERLENGKAPAN', 'AKSI'].map((h) => <th key={h} className="th">{h}</th>)}
+            {['ID', 'NAMA', 'L/P', 'HARGA SERAGAM', 'HARGA PERLENGKAPAN', 'TOTAL PEMBAYARAN', 'AKSI'].map((h) => <th key={h} className="th">{h}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows === null && <tr><td colSpan={6} className="p-10 text-center text-slate-500"><Loader2 size={18} className="mx-auto mb-2 animate-spin" />Memuat data…</td></tr>}
-            {rows !== null && shown.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-sm text-slate-500">Tidak ada pendaftar aktif yang cocok.</td></tr>}
+            {rows === null && <tr><td colSpan={7} className="p-10 text-center text-slate-500"><Loader2 size={18} className="mx-auto mb-2 animate-spin" />Memuat data…</td></tr>}
+            {rows !== null && shown.length === 0 && <tr><td colSpan={7} className="p-10 text-center text-sm text-slate-500">Tidak ada pendaftar aktif yang cocok.</td></tr>}
             {shown.map((r) => <tr key={r.id} className="hover:bg-slate-50">
               <td className="td font-bold">{r.registration_id}</td>
               <td className="td min-w-[180px]"><div className="font-semibold">{r.nama_siswa}</div><div className="mt-1"><Status value={r.payment_status} /></div></td>
               <td className="td text-center">{r.jenis_kelamin === 'LAKI-LAKI' ? 'L' : 'P'}</td>
               <td className="td font-semibold">{formatRupiah(r.invoice.uniform_total)}</td>
               <td className="td font-semibold">{formatRupiah(r.invoice.equipment_total)}</td>
+              <td className="td font-extrabold text-emerald-800">{r.invoice.grand_total == null ? '-' : formatRupiah(r.invoice.grand_total)}</td>
               <td className="td">
                 <div className="flex items-center gap-1.5">
                   <button onClick={() => setPreview(r)} className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100" title="Preview rincian" aria-label="Preview"><Eye size={16} /></button>

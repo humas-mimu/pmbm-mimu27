@@ -30,8 +30,9 @@ export async function GET() {
 }
 
 // Simpan SEKALIAN banyak baris: { items: [{ id, ukuran_baju, ukuran_bawahan, ukuran_lain }] } — satu transaksi, semua atau tidak sama sekali.
+// GURU hanya dapat melihat (GET); mengubah ukuran dibatasi untuk ADMIN, PENANGGUNG JAWAB, dan KOPERASI.
 export async function PUT(req) {
-  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI']);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const b = await req.json().catch(() => ({}));

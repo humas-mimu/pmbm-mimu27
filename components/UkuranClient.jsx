@@ -43,6 +43,7 @@ const Row = memo(function Row({ r, e, sizes, onChange, disabled }) {
 });
 
 export default function UkuranClient({ role }) {
+  const canEdit = ['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI'].includes(role);   // GURU: hanya lihat
   const [rows, setRows] = useState(null);
   const [sizes, setSizes] = useState([]);
   const [err, setErr] = useState('');
@@ -217,7 +218,7 @@ export default function UkuranClient({ role }) {
     <div className="space-y-4 pb-20">
       <div>
         <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Ukuran Seragam</h1>
-        <p className="text-sm text-slate-600">Pilih ukuran langsung di tabel, lalu tekan <b>Simpan</b> sekali untuk menyimpan semua baris yang diubah. Data otomatis tampil di Bukti Pendaftaran dan Cek Pendaftaran.</p>
+        <p className="text-sm text-slate-600">{canEdit ? <>Pilih ukuran langsung di tabel, lalu tekan <b>Simpan</b> sekali untuk menyimpan semua baris yang diubah. Data otomatis tampil di Bukti Pendaftaran dan Cek Pendaftaran.</> : <>Mode hanya lihat: akun GURU tidak dapat mengubah ukuran seragam. Anda tetap dapat mencari, memfilter, dan mengekspor data.</>}</p>
       </div>
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch">
@@ -270,9 +271,9 @@ export default function UkuranClient({ role }) {
           )}
           <button onClick={() => exportData('csv')} title="Data tersimpan, hanya pendaftar aktif" className="btn-ghost !py-2"><FileText size={15} />Export CSV</button>
           <button onClick={() => exportData('xlsx')} title="Data tersimpan, hanya pendaftar aktif" className="btn-ghost !py-2"><FileSpreadsheet size={15} />Export Excel</button>
-          <button data-keep-edits onClick={save} disabled={!dirtyCount || saving} className="btn-primary !py-2">
+          {canEdit && <button data-keep-edits onClick={save} disabled={!dirtyCount || saving} className="btn-primary !py-2">
             {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}Simpan{dirtyCount ? ` (${dirtyCount})` : ''}
-          </button>
+          </button>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>Menampilkan {shown.length} data{dirtyCount ? ` • ${dirtyCount} baris diubah, belum disimpan` : ''}</span>
@@ -299,7 +300,7 @@ export default function UkuranClient({ role }) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {shown.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-sm text-slate-500">Tidak ada data.</td></tr>}
-            {shown.map((r) => <Row key={r.id} r={r} e={edits[r.id]} sizes={sizes} onChange={onChange} disabled={saving} />)}
+            {shown.map((r) => <Row key={r.id} r={r} e={edits[r.id]} sizes={sizes} onChange={onChange} disabled={saving || !canEdit} />)}
           </tbody>
         </table>
       </HScroll>

@@ -6,7 +6,7 @@ import { getSizes } from '@/lib/uniform';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI', 'KEUANGAN']);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const body = await req.json().catch(() => ({}));
   const id = String(body.registrant_id || '');

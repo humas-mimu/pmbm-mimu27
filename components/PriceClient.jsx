@@ -190,13 +190,25 @@ export default function PriceClient() {
     updateFreeRule(rule.id, { waves: checked ? [...new Set([...selected, name])] : selected.filter((value) => value !== name) });
   }
   async function save() {
-    if (!config) return false;
+    if (!config || saving) return false;
+    // Kirim snapshot yang konsisten agar perubahan komponen/kelompok tidak berubah
+    // di tengah proses request ketika pengguna masih berinteraksi dengan halaman.
+    const configToSave = JSON.parse(JSON.stringify(config));
     setSaving(true); setError(''); setMessage('');
     try {
-      const r = await fetch('/api/prices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) });
+      const r = await fetch('/api/prices', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config: configToSave }),
+      });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Gagal menyimpan pengaturan.');
-      setConfig(j.config); setSavedConfig(j.config); setMessage('Pengaturan harga dan gratis berhasil disimpan.');
+      if (!j.config?.genders?.['LAKI-LAKI'] || !j.config?.genders?.PEREMPUAN) {
+        throw new Error('Server tidak mengembalikan konfigurasi harga yang tersimpan. Muat ulang halaman sebelum mencoba lagi.');
+      }
+      setConfig(j.config);
+      setSavedConfig(j.config);
+      setMessage('Pengaturan harga, komponen tambahan, kelompok ukuran, dan barang gratis berhasil disimpan ke database.');
       return true;
     } catch (e) {
       setError(e.message || 'Gagal menyimpan pengaturan.');

@@ -29,7 +29,6 @@ export default function SettlementSheet({ row, settings = {} }) {
   const equipmentRows = invoice.equipment || [];
   const paid = Number(row.paid_total || 0);
   const remaining = invoice.grand_total == null ? null : Math.max(0, Number(invoice.grand_total) - paid);
-  const status = invoice.grand_total == null ? 'HARGA BELUM LENGKAP' : remaining === 0 ? 'LUNAS' : paid > 0 ? 'BELUM LUNAS' : 'BELUM BAYAR';
   const schoolName = settings.school_name || "MI Terpadu Manba'ul 'Ulum Buntaran";
   const yearLabel = academicYear(row.created_at).label;
   const accent = male ? 'bg-emerald-900' : 'bg-amber-600';
@@ -44,9 +43,9 @@ export default function SettlementSheet({ row, settings = {} }) {
           <div className="font-heading text-[17px] font-extrabold uppercase leading-tight text-emerald-950">{schoolName}</div>
           <div className="mt-0.5 text-[9px] font-semibold text-slate-600">{settings.school_address || 'Buntaran'}</div>
         </div>
-        <div className="rounded-lg border-2 border-emerald-800 px-3 py-1.5 text-center text-emerald-900">
-          <div className="text-[8px] font-bold tracking-widest">MADRASAH</div>
-          <div className="font-heading text-[18px] font-black leading-none tracking-tight">BERKAH</div>
+        <div className="w-[38mm] shrink-0 rounded border-2 border-emerald-800 bg-white px-2 py-1.5 text-center">
+          <div className="text-[7px] font-bold uppercase text-emerald-900">Nomor ID Pendaftaran</div>
+          <div className="mt-0.5 break-all font-mono text-[10px] font-extrabold">{row.registration_id}</div>
         </div>
       </div>
 
@@ -59,7 +58,6 @@ export default function SettlementSheet({ row, settings = {} }) {
         <div className="space-y-2 text-[11px]">
           <div className="grid grid-cols-[28mm_1fr] items-end gap-2"><b>NAMA SISWA</b><span className="min-h-6 border-b border-slate-800 px-1 font-bold uppercase">{row.nama_siswa}</span></div>
           <div className="grid grid-cols-[28mm_1fr] items-end gap-2"><b>L/P</b><span className="min-h-6 border-b border-slate-800 px-1 font-bold">{male ? 'LAKI-LAKI' : 'PEREMPUAN'}</span></div>
-          <div className="grid grid-cols-[28mm_1fr] items-end gap-2"><b>GELOMBANG</b><span className="min-h-6 border-b border-slate-800 px-1 font-bold uppercase">{row.gelombang || invoice.wave || '-'}</span></div>
           <div className="mt-2 grid grid-cols-3 border border-emerald-900 bg-emerald-900 text-center text-[9px] font-extrabold uppercase text-white">
             <div className="border-r border-white p-2">Ukuran Seragam</div>
             <div className="border-r border-white p-2">Atasan / Bawahan</div>
@@ -69,35 +67,29 @@ export default function SettlementSheet({ row, settings = {} }) {
             <div className="border-t border-white bg-white p-2 text-[14px] text-slate-900">{sizes.olahraga || '-'}</div>
           </div>
         </div>
-        <div className="relative h-[55mm] overflow-hidden">
+        <div className="relative h-[36mm] overflow-hidden">
           {/* Ilustrasi berbeda mengikuti halaman laki-laki/perempuan pada PDF sumber. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={male ? '/illustrations/price-male.jpg' : '/illustrations/price-female.jpg'} alt={male ? 'Ilustrasi siswa laki-laki' : 'Ilustrasi siswi perempuan'} className="absolute inset-0 h-full w-full object-contain" />
-          <div className="absolute bottom-0 left-0 right-0 rounded border-2 border-emerald-800 bg-white px-2 py-1.5 text-center">
-            <div className="text-[7px] font-bold uppercase text-emerald-900">Nomor ID Pendaftaran</div>
-            <div className="mt-0.5 break-all font-mono text-[10px] font-extrabold">{row.registration_id}</div>
-            <div className={`mt-1 rounded px-1 py-0.5 text-[8px] font-extrabold ${status === 'LUNAS' ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>{status}</div>
-          </div>
         </div>
       </div>
 
       <div className="mx-7 mt-4">
         <h2 className="mb-1.5 text-[12px] font-extrabold uppercase">Seragam Madrasah</h2>
         <table className="w-full table-fixed border-collapse text-[9px]">
-          <colgroup><col style={{ width: '7%' }} /><col style={{ width: '43%' }} /><col style={{ width: '22%' }} /><col style={{ width: '28%' }} /></colgroup>
-          <thead><tr className="bg-emerald-900"><th className={tableHead}>No</th><th className={tableHead}>Nama Barang</th><th className={tableHead}>Ukuran</th><th className={tableHead}>Harga</th></tr></thead>
+          <colgroup><col style={{ width: '7%' }} /><col style={{ width: '31%' }} /><col style={{ width: '38%' }} /><col style={{ width: '24%' }} /></colgroup>
+          <thead><tr className="bg-emerald-900"><th className={tableHead}>No</th><th className={tableHead}>Nama Barang</th><th className={tableHead}>Rincian</th><th className={tableHead}>Harga</th></tr></thead>
           <tbody>
             {uniformRows.map((item, i) => {
               const components = getUniformComponents(item);
               return <tr key={item.id || i}>
                 <td className={`${borderCell} text-center font-bold`}>{i + 1}.</td>
-                <td className={`${borderCell} font-bold uppercase`}>
-                  <div>{item.name}</div>
-                  {components.length > 0 && <div className="mt-1 space-y-0.5 text-[7px] font-semibold normal-case text-slate-700">
-                    {components.map((part, partIndex) => <div key={`${part.label}-${partIndex}`}>{part.label}{part.size_label ? ` (${part.size_label})` : ''}: {fmtItemPrice(part.price)}</div>)}
-                  </div>}
+                <td className={`${borderCell} font-bold uppercase`}>{item.name}</td>
+                <td className={`${borderCell} text-left text-[8px] font-semibold normal-case text-slate-700`}>
+                  {components.length > 0
+                    ? <div className="space-y-0.5">{components.map((part, partIndex) => <div key={`${part.label}-${partIndex}`}>{part.label}{part.size_label ? ` (${part.size_label})` : ''}: {fmtItemPrice(part.price)}</div>)}</div>
+                    : (item.size_label || '-')}
                 </td>
-                <td className={`${borderCell} text-center`}>{item.size_label || '-'}</td>
                 <td className={`${borderCell} text-center font-bold`}>{fmtItemPrice(item.price)}</td>
               </tr>;
             })}

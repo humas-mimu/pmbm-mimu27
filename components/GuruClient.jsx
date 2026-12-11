@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Eye, EyeOff, Info, KeyRound, Loader2, Pencil, Plus, Power, RefreshCw } from 'lucide-react';
 import { Badge, Field, Modal } from './ui';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 
 // Password acak yang mudah dibaca (tanpa karakter yang mirip: 0/O, 1/l/I)
 function genPassword(len = 10) {
@@ -35,8 +36,10 @@ export default function GuruClient() {
   const [me, setMe] = useState('');
   const [add, setAdd] = useState(false);
   const [form, setForm] = useState({ name: '', username: '', password: '', role: 'GURU' });
+  const [addBaseline, setAddBaseline] = useState(null);
   const [reset, setReset] = useState(null);
   const [pw, setPw] = useState('');
+  const [resetBaselinePw, setResetBaselinePw] = useState('');
   const [err, setErr] = useState('');
   const [editU, setEditU] = useState(null);     // { id, name, username, role, isMe }
   const [reveal, setReveal] = useState(null);   // { name, username, password } — ditampilkan SEKALI
@@ -54,26 +57,50 @@ export default function GuruClient() {
     if (!r.ok) { setErr(j.error || 'Gagal.'); return false; }
     setErr(''); await load(); return true;
   }
-  async function create(e) {
-    e.preventDefault();
+  async function createAction() {
     const snap = { ...form };
     if (await call('/api/users', 'POST', snap)) {
-      setAdd(false); setForm({ name: '', username: '', password: '', role: 'GURU' });
+      setAdd(false); setAddBaseline(null); setForm({ name: '', username: '', password: '', role: 'GURU' });
       setReveal({ name: snap.name, username: snap.username.trim().toLowerCase(), password: snap.password, role: snap.role });
+      return true;
     }
+    return false;
   }
-  async function doReset(e) {
-    e.preventDefault();
+  async function create(e) { e.preventDefault(); await createAction(); }
+  async function resetAction() {
+    if (!reset) return false;
     const target = reset; const newPw = pw;
     if (await call(`/api/users/${target.id}`, 'PATCH', { password: newPw })) {
-      setReset(null); setPw('');
+      setReset(null); setPw(''); setResetBaselinePw('');
       setReveal({ name: target.name, username: target.username, password: newPw, role: target.role });
+      return true;
     }
+    return false;
   }
-  async function saveEdit(e) {
-    e.preventDefault();
-    if (await call(`/api/users/${editU.id}`, 'PATCH', { name: editU.name, username: editU.username, role: editU.role })) setEditU(null);
+  async function doReset(e) { e.preventDefault(); await resetAction(); }
+  async function saveEditAction() {
+    if (!editU) return false;
+    if (await call(`/api/users/${editU.id}`, 'PATCH', { name: editU.name, username: editU.username, role: editU.role })) { setEditU(null); return true; }
+    return false;
   }
+  async function saveEdit(e) { e.preventDefault(); await saveEditAction(); }
+  const originalEdit = editU ? users?.find((u) => u.id === editU.id) : null;
+  const addDirty = !!add && !!addBaseline && JSON.stringify(form) !== JSON.stringify(addBaseline);
+  const resetDirty = !!reset && pw !== resetBaselinePw;
+  const editDirty = !!editU && !!originalEdit && (editU.name !== originalEdit.name || editU.username !== originalEdit.username || editU.role !== originalEdit.role);
+  const draftDirty = addDirty || editDirty || resetDirty;
+  async function saveDrafts() {
+    if (addDirty && !(await createAction())) return false;
+    if (editU && editDirty && !(await saveEditAction())) return false;
+    if (resetDirty && !(await resetAction())) return false;
+    return true;
+  }
+  function discardDrafts() {
+    setAdd(false); setAddBaseline(null); setEditU(null); setReset(null); setPw(''); setResetBaselinePw(''); setErr('');
+    setForm({ name: '', username: '', password: '', role: 'GURU' });
+  }
+  useUnsavedChanges('staff-account-drafts', { dirty: draftDirty, save: saveDrafts, discard: discardDrafts, label: 'Formulir akun petugas' });
+
   async function copyCred() {
     const text = `Username: ${reveal.username}\nPassword: ${reveal.password}`;
     try { await navigator.clipboard.writeText(text); } catch {
@@ -87,7 +114,7 @@ export default function GuruClient() {
     <div className="w-full space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-extrabold">Manajemen Akun Petugas</h1>
-        <button className="pbtn-primary" onClick={() => { setAdd(true); setErr(''); setForm({ name: '', username: '', password: genPassword(), role: 'GURU' }); }}><Plus size={16} />Tambah Akun</button>
+        <button className="pbtn-primary" onClick={() => { const initial = { name: '', username: '', password: genPassword(), role: 'GURU' }; setAddBaseline(initial); setAdd(true); setErr(''); setForm(initial); }}><Plus size={16} />Tambah Akun</button>
       </div>
       <div className="flex gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
         <Info size={18} className="mt-0.5 shrink-0" />
@@ -107,7 +134,7 @@ export default function GuruClient() {
                 <td className="td">
                   <div className="flex gap-1.5">
                     <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" onClick={() => { setEditU({ id: u.id, name: u.name, username: u.username, role: u.role, isMe: u.id === me }); setErr(''); }}><Pencil size={13} />Edit</button>
-                    <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" onClick={() => { setReset(u); setPw(genPassword()); setErr(''); }}><KeyRound size={13} />Reset Password</button>
+                    <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" onClick={() => { const initialPw = genPassword(); setReset(u); setPw(initialPw); setResetBaselinePw(initialPw); setErr(''); }}><KeyRound size={13} />Reset Password</button>
                     {u.id !== me && (
                       <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" onClick={() => call(`/api/users/${u.id}`, 'PATCH', { is_active: !u.is_active })}>
                         <Power size={13} />{u.is_active ? 'Nonaktifkan' : 'Aktifkan'}
@@ -121,7 +148,8 @@ export default function GuruClient() {
         </table>
       </div>
 
-      <Modal open={add} onClose={() => setAdd(false)} title="Tambah Akun">
+      <Modal open={add} onClose={() => { setAdd(false); setAddBaseline(null); }} title="Tambah Akun" dirty={addDirty}
+        onSave={createAction} onDiscard={() => { setAdd(false); setAddBaseline(null); setForm({ name: '', username: '', password: '', role: 'GURU' }); setErr(''); }}>
         <form onSubmit={create} className="space-y-3">
           <Field label="Nama" required><input className="pinput" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field>
           <Field label="Username" required hint="Huruf kecil/angka, 3–30 karakter"><input className="pinput" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required /></Field>
@@ -134,7 +162,8 @@ export default function GuruClient() {
         </form>
       </Modal>
 
-      <Modal open={!!editU} onClose={() => setEditU(null)} title="Edit Akun">
+      <Modal open={!!editU} onClose={() => setEditU(null)} title="Edit Akun" dirty={editDirty}
+        onSave={saveEditAction} onDiscard={() => setEditU(null)}>
         {editU && (
           <form onSubmit={saveEdit} className="space-y-3">
             <Field label="Nama" required><input className="pinput" value={editU.name} onChange={(e) => setEditU({ ...editU, name: e.target.value })} required autoFocus /></Field>
@@ -148,7 +177,8 @@ export default function GuruClient() {
         )}
       </Modal>
 
-      <Modal open={!!reset} onClose={() => setReset(null)} title={`Reset Password: ${reset?.name || ''}`}>
+      <Modal open={!!reset} onClose={() => { setReset(null); setPw(''); setResetBaselinePw(''); }} title={`Reset Password: ${reset?.name || ''}`} dirty={resetDirty}
+        onSave={resetAction} onDiscard={() => { setReset(null); setPw(''); setResetBaselinePw(''); }}>
         <form onSubmit={doReset} className="space-y-3">
           <Field label="Password Baru" required hint="Minimal 8 karakter. Password lama tidak berlaku lagi. Akun baru ADMIN/GURU/PENANGGUNG JAWAB wajib mengganti password saat login pertama; KOPERASI/KEUANGAN tidak diwajibkan.">
             <PasswordInput value={pw} onChange={setPw} />

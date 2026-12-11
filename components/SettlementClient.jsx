@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Eye, Loader2, Printer, RefreshCw, Search, Wallet, X, ArrowLeft, Check } from 'lucide-react';
 import SettlementSheet from './SettlementSheet';
+import { Modal } from './ui';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { formatRupiah } from '@/lib/pricing';
 
 function Status({ value }) {
@@ -57,8 +59,8 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
   async function submitPayment(type) {
     if (!payRow) return;
     const n = type === 'BAYAR' ? Number(amount) : null;
-    if (type === 'BAYAR' && (!Number.isSafeInteger(n) || n <= 0)) { setNotice('Masukkan nominal lebih dari Rp0.'); return; }
-    if (type === 'BAYAR' && n > Number(payRow.remaining || 0)) { setNotice('Nominal melebihi sisa tagihan.'); return; }
+    if (type === 'BAYAR' && (!Number.isSafeInteger(n) || n <= 0)) { setNotice('Masukkan nominal lebih dari Rp0.'); return false; }
+    if (type === 'BAYAR' && n > Number(payRow.remaining || 0)) { setNotice('Nominal melebihi sisa tagihan.'); return false; }
     setSaving(true); setNotice('');
     try {
       const res = await fetch('/api/settlements/payment', {
@@ -72,9 +74,15 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
       await load();
       setError('');
       setTimeout(() => setNotice(paidMessage), 0);
-    } catch (e) { setNotice(e.message || 'Gagal mencatat pembayaran.'); }
+      return true;
+    } catch (e) { setNotice(e.message || 'Gagal mencatat pembayaran.'); return false; }
     finally { setSaving(false); }
   }
+  const payDirty = !!payRow && payStep === 'amount' && !!amount.trim();
+  async function savePaymentDraft() { return payDirty ? submitPayment('BAYAR') : true; }
+  function discardPaymentDraft() { setPayRow(null); setPayStep('choice'); setAmount(''); setNotice(''); }
+  useUnsavedChanges('payment-amount-draft', { dirty: payDirty, save: savePaymentDraft, discard: discardPaymentDraft, label: 'Nominal pembayaran' });
+
 
   return (
     <div className="space-y-5 pb-8">
@@ -146,42 +154,38 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
         </div>
       )}
 
-      {payRow && (
-        <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-3" onClick={() => { if (!saving) setPayRow(null); }}>
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div><h2 className="font-heading text-lg font-extrabold">Catat Pembayaran</h2><p className="text-xs text-slate-500">{payRow.nama_siswa} • {payRow.registration_id}</p></div>
-              <button onClick={() => setPayRow(null)} disabled={saving} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Tutup"><X size={18} /></button>
-            </div>
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
-              <div className="flex justify-between"><span className="text-slate-500">Total tagihan</span><b>{formatRupiah(payRow.invoice.grand_total)}</b></div>
-              <div className="flex justify-between"><span className="text-slate-500">Sudah dibayar</span><b>{formatRupiah(payRow.paid_total)}</b></div>
-              <div className="flex justify-between border-t border-slate-200 pt-2"><span className="font-bold">Sisa pembayaran</span><b className="text-lg text-emerald-700">{formatRupiah(payRow.remaining)}</b></div>
-            </div>
-            {payStep === 'choice' ? (
-              <div className="mt-4 space-y-3">
-                <p className="text-sm text-slate-600">Pilih jenis pembayaran yang akan dicatat.</p>
-                <button onClick={() => setPayStep('amount')} className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-400 hover:bg-emerald-50">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><Wallet size={19} /></span><span><b className="block">BAYAR</b><span className="text-xs text-slate-500">Masukkan nominal pembayaran sebagian.</span></span>
-                </button>
-                <button onClick={() => submitPayment('LUNAS')} disabled={saving} className="flex w-full items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left hover:bg-emerald-100 disabled:opacity-60">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-700 text-white"><CheckCircle2 size={19} /></span><span><b className="block text-emerald-900">LUNAS</b><span className="text-xs text-emerald-800">Otomatis mencatat seluruh sisa tagihan.</span></span>
-                  {saving && <Loader2 size={17} className="ml-auto animate-spin" />}
-                </button>
-              </div>
-            ) : (
-              <div className="mt-4 space-y-3">
-                <button onClick={() => { setPayStep('choice'); setNotice(''); }} disabled={saving} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline"><ArrowLeft size={15} />Kembali ke pilihan Bayar / Lunas</button>
-                <label className="label">Nominal yang dibayarkan (Rp)</label>
-                <input autoFocus className="input !py-3 text-lg font-bold" type="number" min="1" max={payRow.remaining || undefined} step="1000" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Masukkan nominal pembayaran" />
-                <button onClick={() => submitPayment('BAYAR')} disabled={saving || !amount || Number(amount) <= 0} className="btn-primary w-full">{saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Konfirmasi Pembayaran</button>
-              </div>
-            )}
-            {notice && <p className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700">{notice}</p>}
-            {payStep === 'choice' && <button onClick={() => setPayRow(null)} disabled={saving} className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>}
+      <Modal open={!!payRow} onClose={() => { setPayRow(null); setPayStep('choice'); setAmount(''); }} title="Catat Pembayaran"
+        dirty={payDirty} onSave={savePaymentDraft} onDiscard={discardPaymentDraft} busy={saving}>
+        {payRow && <>
+          <p className="mb-4 text-xs text-slate-500">{payRow.nama_siswa} • {payRow.registration_id}</p>
+          <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+            <div className="flex justify-between"><span className="text-slate-500">Total tagihan</span><b>{formatRupiah(payRow.invoice.grand_total)}</b></div>
+            <div className="flex justify-between"><span className="text-slate-500">Sudah dibayar</span><b>{formatRupiah(payRow.paid_total)}</b></div>
+            <div className="flex justify-between border-t border-slate-200 pt-2"><span className="font-bold">Sisa pembayaran</span><b className="text-lg text-emerald-700">{formatRupiah(payRow.remaining)}</b></div>
           </div>
-        </div>
-      )}
+          {payStep === 'choice' ? (
+            <div className="mt-4 space-y-3">
+              <p className="text-sm text-slate-600">Pilih jenis pembayaran yang akan dicatat.</p>
+              <button type="button" onClick={() => setPayStep('amount')} className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-400 hover:bg-emerald-50">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><Wallet size={19} /></span><span><b className="block">BAYAR</b><span className="text-xs text-slate-500">Masukkan nominal pembayaran sebagian.</span></span>
+              </button>
+              <button type="button" onClick={() => submitPayment('LUNAS')} disabled={saving} className="flex w-full items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left hover:bg-emerald-100 disabled:opacity-60">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-700 text-white"><CheckCircle2 size={19} /></span><span><b className="block text-emerald-900">LUNAS</b><span className="text-xs text-emerald-800">Otomatis mencatat seluruh sisa tagihan.</span></span>
+                {saving && <Loader2 size={17} className="ml-auto animate-spin" />}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              <button type="button" onClick={() => { setPayStep('choice'); setNotice(''); }} disabled={saving} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline"><ArrowLeft size={15} />Kembali ke pilihan Bayar / Lunas</button>
+              <label className="label">Nominal yang dibayarkan (Rp)</label>
+              <input autoFocus className="input !py-3 text-lg font-bold" type="number" min="1" max={payRow.remaining || undefined} step="1000" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Masukkan nominal pembayaran" />
+              <button type="button" onClick={() => submitPayment('BAYAR')} disabled={saving || !amount || Number(amount) <= 0} className="btn-primary w-full">{saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}Konfirmasi Pembayaran</button>
+            </div>
+          )}
+          {notice && <p className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700">{notice}</p>}
+          {payStep === 'choice' && <button type="button" data-modal-close onClick={() => setPayRow(null)} disabled={saving} className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>}
+        </>}
+      </Modal>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import AddressFields from './AddressFields';
 import Combo from './Combo';
 import LoadingOverlay from './LoadingOverlay';
 import { useNavigate } from '@/lib/useNavigate';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { normalizeWaves } from '@/lib/registration';
 import SuccessPanel from './SuccessPanel';
 import { ClosedPanel, ScheduleNotice, useRegistrationGate } from './RegistrationGate';
@@ -58,6 +59,7 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
   const locked = !isEdit && !staff && gate.status.state !== 'open';
   const start = initial ? { ...EMPTY, ...initial, nama_wali_lain: initial.nama_wali_lain || '', nik_wali: initial.nik_wali || '', gelombang: initial.gelombang || '' } : EMPTY;
   const [form, setForm] = useState(start);
+  const [savedForm, setSavedForm] = useState(start);
   // Pilihan dropdown Gelombang (mode edit): nama yang disetting Admin + isi yang sudah tersimpan (walau gelombangnya sudah dihapus dari setting).
   const waveOptions = useMemo(() => {
     const names = normalizeWaves(settings?.registration_waves).map((w) => w.name);
@@ -103,14 +105,13 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
     } catch {}
   }
 
-  async function submit(e) {
-    e.preventDefault();
+  async function persistForm() {
     setServerError('');
     const { errors: errs } = cleanRegistrant(form);
     setErrors(errs);
     if (Object.keys(errs).length) {
       setTimeout(() => document.querySelector('[data-error="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
-      return;
+      return null;
     }
     setSending(true);
     try {
@@ -120,21 +121,40 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
         body: JSON.stringify(isEdit ? { action: 'update', ...form } : { ...form, kontak_alt: trap, offline_confirmed: !!staff && confirmed }),
       });
       const j = await res.json().catch(() => ({}));
-      if (res.status === 409 && j.error === 'NIK_DUPLICATE') { setDup(j.duplicate || {}); return; }
-      if (res.status === 422) { setErrors(j.errors || {}); setServerError(j.error || ''); return; }
-      if (!res.ok) { setServerError(j.error || 'Terjadi kesalahan. Coba lagi.'); return; }
-      if (isEdit) { go('/dashboard/rekap'); return; }   // overlay tetap tampil sampai Rekap siap
-      setDone(j.registrant);
-      window.scrollTo({ top: 0 });
+      if (res.status === 409 && j.error === 'NIK_DUPLICATE') { setDup(j.duplicate || {}); return null; }
+      if (res.status === 422) { setErrors(j.errors || {}); setServerError(j.error || ''); return null; }
+      if (!res.ok) { setServerError(j.error || 'Terjadi kesalahan. Coba lagi.'); return null; }
+      setSavedForm({ ...form });
+      return { registrant: j.registrant || null };
     } catch {
       setServerError('Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.');
+      return null;
     } finally {
       setSending(false);
     }
   }
 
+  async function saveBeforeLeaving() {
+    const result = await persistForm();
+    return !!result;
+  }
+  function discardForm() {
+    setForm(savedForm); setErrors({}); setServerError(''); setDup(null);
+  }
+  const formDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+  useUnsavedChanges('registration-form', { dirty: formDirty && !done && !registrationBlocked, save: saveBeforeLeaving, discard: discardForm, label: isEdit ? 'Edit data pendaftar' : 'Formulir pendaftaran' });
+
+  async function submit(e) {
+    e.preventDefault();
+    const result = await persistForm();
+    if (!result) return;
+    if (isEdit) { go('/dashboard/rekap'); return; }   // overlay tetap tampil sampai Rekap siap
+    setDone(result.registrant);
+    window.scrollTo({ top: 0 });
+  }
+
   function resetForm() {
-    setForm(start); setErrors({}); setServerError(''); setResetKey((k) => k + 1);
+    setForm(start); setSavedForm(start); setErrors({}); setServerError(''); setResetKey((k) => k + 1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function logoutStaff() {
@@ -203,7 +223,7 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
 
   if (done) {
     return <SuccessPanel registrant={done} settings={settings} staff={staff}
-      onNew={() => { setDone(null); setForm(EMPTY); setErrors({}); setResetKey((k) => k + 1); window.scrollTo({ top: 0 }); }} />;
+      onNew={() => { setDone(null); setForm(EMPTY); setSavedForm(EMPTY); setErrors({}); setResetKey((k) => k + 1); window.scrollTo({ top: 0 }); }} />;
   }
 
   const year = new Date().getFullYear();

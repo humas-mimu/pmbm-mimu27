@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, ChevronDown, ChevronUp, Loader2, Plus, Save, Trash2, Gift } from 'lucide-react';
 import { formatRupiah } from '@/lib/pricing';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 
 const newId = () => `item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const moneyInput = 'input !w-full !py-2';
@@ -64,6 +65,7 @@ function getTargetLabel(config, rule) {
 
 export default function PriceClient() {
   const [config, setConfig] = useState(null);
+  const [savedConfig, setSavedConfig] = useState(null);
   const [sizes, setSizes] = useState([]);
   const [waves, setWaves] = useState([]);
   const [gender, setGender] = useState('LAKI-LAKI');
@@ -85,7 +87,7 @@ export default function PriceClient() {
       const res = await fetch('/api/prices', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal memuat pengaturan harga.');
-      setConfig(data.config); setSizes(data.sizes || []); setWaves(data.waves || []); setError('');
+      setConfig(data.config); setSavedConfig(data.config); setSizes(data.sizes || []); setWaves(data.waves || []); setError('');
     } catch (e) { setError(e.message || 'Tidak dapat terhubung ke server.'); }
     finally { setLoading(false); }
   }, []);
@@ -106,9 +108,18 @@ export default function PriceClient() {
 
   function changeUniformName(id, name) { updateUniform(id, (item) => ({ ...item, name })); }
   function changeExtra(id, patch) {
-    updateUniform(id, (item) => ({ ...item, extra: { ...(item.extra || { name: 'KOMPONEN TAMBAHAN', price: null }), ...patch } }));
+    updateUniform(id, (item) => ({ ...item, extra: { ...(item.extra || { name: 'KOMPONEN TAMBAHAN', groups: [] }), ...patch } }));
   }
-  function addExtra(id) { changeExtra(id, { name: 'KOMPONEN TAMBAHAN', price: null }); }
+  function addExtra(id) { changeExtra(id, { name: 'KOMPONEN TAMBAHAN', groups: [] }); }
+  function addExtraGroup(id) {
+    updateUniform(id, (item) => ({ ...item, extra: { ...item.extra, groups: [...(item.extra?.groups || []), { id: newId(), sizes: [], price: 0 }] } }));
+  }
+  function changeExtraGroup(id, groupId, patch) {
+    updateUniform(id, (item) => ({ ...item, extra: { ...item.extra, groups: (item.extra?.groups || []).map((group) => group.id === groupId ? { ...group, ...patch } : group) } }));
+  }
+  function removeExtraGroup(id, groupId) {
+    updateUniform(id, (item) => ({ ...item, extra: { ...item.extra, groups: (item.extra?.groups || []).filter((group) => group.id !== groupId) } }));
+  }
   function removeExtra(id) {
     updateUniform(id, (item) => ({ ...item, extra: null }));
     setConfig((prev) => ({ ...prev, freeRules: (prev.freeRules || []).filter((rule) => !(rule.gender === gender && rule.itemId === id && rule.targetType === 'extra')) }));
@@ -178,13 +189,23 @@ export default function PriceClient() {
     const selected = Array.isArray(rule.waves) ? rule.waves : [];
     updateFreeRule(rule.id, { waves: checked ? [...new Set([...selected, name])] : selected.filter((value) => value !== name) });
   }
-  function save() {
+  async function save() {
+    if (!config) return false;
     setSaving(true); setError(''); setMessage('');
-    fetch('/api/prices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) })
-      .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Gagal menyimpan pengaturan.'); setConfig(j.config); setMessage('Pengaturan harga dan gratis berhasil disimpan.'); })
-      .catch((e) => setError(e.message || 'Gagal menyimpan pengaturan.'))
-      .finally(() => setSaving(false));
+    try {
+      const r = await fetch('/api/prices', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Gagal menyimpan pengaturan.');
+      setConfig(j.config); setSavedConfig(j.config); setMessage('Pengaturan harga dan gratis berhasil disimpan.');
+      return true;
+    } catch (e) {
+      setError(e.message || 'Gagal menyimpan pengaturan.');
+      return false;
+    } finally { setSaving(false); }
   }
+  const dirty = !!config && !!savedConfig && JSON.stringify(config) !== JSON.stringify(savedConfig);
+  function discardChanges() { setConfig(savedConfig); setError(''); setMessage('Perubahan yang belum disimpan dibatalkan.'); }
+  useUnsavedChanges('price-configuration', { dirty, save, discard: discardChanges, label: 'Pengaturan harga dan barang gratis' });
 
   const totalEquipment = useMemo(() => (current?.equipment || []).reduce((sum, item) => sum + (Number.isFinite(Number(item.price)) ? Number(item.price) : 0), 0), [current]);
   const freeRules = config?.freeRules || [];
@@ -226,7 +247,8 @@ export default function PriceClient() {
             </div>
             {(current.uniforms || []).map((item) => {
               const isOpen = expanded[item.id] !== false;
-              const totalGroups = item.kind === 'single' ? item.groups?.olahraga || [] : [...(item.groups?.atasan || []), ...(item.groups?.bawahan || [])];
+              const mainGroups = item.kind === 'single' ? item.groups?.olahraga || [] : [...(item.groups?.atasan || []), ...(item.groups?.bawahan || [])];
+              const totalGroups = [...mainGroups, ...(item.extra?.groups || [])];
               return (
                 <div key={item.id} className="card !p-0 overflow-hidden">
                   <div className="flex items-center gap-2 p-4">
@@ -257,11 +279,10 @@ export default function PriceClient() {
                           <h4 className="text-sm font-extrabold text-violet-900">Komponen tambahan (harga terpisah)</h4>
                           <button type="button" onClick={() => removeExtra(item.id)} className="rounded-lg p-1.5 text-red-600 hover:bg-red-50" title="Hapus komponen tambahan"><Trash2 size={15} /></button>
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div><label className="label">Nama komponen</label><input className="input" maxLength={120} value={item.extra.name || ''} onChange={(e) => changeExtra(item.id, { name: e.target.value })} placeholder="Contoh: JILBAB / ROMPI" /></div>
-                          <div><label className="label">Harga {item.extra.name || 'komponen'} (Rupiah)</label><input className={moneyInput} type="number" min="0" step="1000" value={item.extra.price ?? ''} onChange={(e) => changeExtra(item.id, { price: e.target.value === '' ? null : Number(e.target.value) })} placeholder="Masukkan harga sendiri" /></div>
-                        </div>
-                        <p className="mt-2 text-[11px] text-violet-800">Harga komponen ini akan dijumlahkan otomatis dengan harga atasan dan bawahan{item.kind === 'single' ? ' atau setelan olahraga' : ''}.</p>
+                        <div className="mb-3"><label className="label">Nama komponen</label><input className="input" maxLength={120} value={item.extra.name || ''} onChange={(e) => changeExtra(item.id, { name: e.target.value })} placeholder="Contoh: JILBAB / ROMPI" /></div>
+                        <PriceGroups title={`Harga ${item.extra.name || 'komponen'} berdasarkan ukuran atasan`} groups={item.extra.groups || []} sizes={sizes}
+                          onAdd={() => addExtraGroup(item.id)} onChange={(groupId, patch) => changeExtraGroup(item.id, groupId, patch)} onRemove={(groupId) => removeExtraGroup(item.id, groupId)} />
+                        <p className="mt-2 text-[11px] text-violet-800">Harga {item.extra.name || 'komponen'} mengikuti ukuran atasan (ukuran baju) siswa. Kelompok ukuran komponen ini dapat diatur terpisah dari kelompok harga atasan seragam. Total komponen akan dijumlahkan otomatis dengan seragam.</p>
                       </div>
                     ) : (
                       <button type="button" onClick={() => addExtra(item.id)} className="btn-ghost !py-2 !text-xs"><Plus size={14} />Tambah Komponen Tambahan</button>

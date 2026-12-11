@@ -2,6 +2,7 @@ import './globals.css';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import WhatsAppFloat from '@/components/WhatsAppFloat';
+import UnsavedChangesProvider from '@/components/UnsavedChangesProvider';
 import { getSettings } from '@/lib/settings';
 import { getUser } from '@/lib/auth';
 export const dynamic = 'force-dynamic';
@@ -43,10 +44,12 @@ export default async function RootLayout({ children }) {
         />
       </head>
       <body className="flex min-h-screen flex-col bg-slate-50 pb-16 lg:pb-0 font-sans text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900">
-        <SiteHeader settings={settings} user={staff} />
-        <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">{children}</main>
-        <SiteFooter settings={settings} />
-        <WhatsAppFloat settings={settings} />
+        <UnsavedChangesProvider>
+          <SiteHeader settings={settings} user={staff} />
+          <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">{children}</main>
+          <SiteFooter settings={settings} />
+          <WhatsAppFloat settings={settings} />
+        </UnsavedChangesProvider>
       </body>
     </html>
   );

@@ -5,6 +5,7 @@ import { Modal } from './ui';
 import HScroll from './HScroll';
 import { exportUkuranCsv, exportUkuranXlsx } from '@/lib/exportUkuran';
 import { hasUniform } from '@/lib/uniform';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 
 const FIELDS = ['ukuran_baju', 'ukuran_bawahan', 'ukuran_olahraga', 'ukuran_lain'];
 const sel = 'input !w-auto !py-2';
@@ -118,6 +119,7 @@ export default function UkuranClient({ role }) {
       return false;
     } finally { setSaving(false); }
   }, []);
+  useUnsavedChanges('uniform-size-edits', { dirty: dirtyCount > 0, save, discard: () => { setEdits({}); setMsg(null); }, label: `Ukuran seragam (${dirtyCount} baris)` });
 
   useEffect(() => {
     if (!msg?.ok) return undefined;
@@ -357,20 +359,34 @@ function SizesModal({ open, onClose, sizes, usage, onSaved }) {
     if (j < 0 || j >= d.length) return d;
     const n = [...d]; [n[i], n[j]] = [n[j], n[i]]; return n;
   });
+  function getDraftForSave() {
+    const parts = text.split(',').map((x) => x.trim().toUpperCase().replace(/\s+/g, ' ')).filter(Boolean);
+    if (parts.some((p) => p.length > 10)) {
+      setErr('Satu ukuran maksimal 10 karakter.');
+      return null;
+    }
+    return [...draft, ...parts.filter((p, i) => !draft.includes(p) && parts.indexOf(p) === i)];
+  }
   async function submit() {
-    if (!draft.length) { setErr('Minimal harus ada 1 jenis ukuran.'); return; }
+    const nextDraft = getDraftForSave();
+    if (!nextDraft) return false;
+    if (!nextDraft.length) { setErr('Minimal harus ada 1 jenis ukuran.'); return false; }
     setBusy(true); setErr('');
     try {
-      const r = await fetch('/api/uniform/sizes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sizes: draft }) });
+      const r = await fetch('/api/uniform/sizes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sizes: nextDraft }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(j.error || 'Gagal menyimpan.'); return; }
+      if (!r.ok) { setErr(j.error || 'Gagal menyimpan.'); return false; }
       onSaved(j.sizes);
-    } catch { setErr('Tidak dapat terhubung ke server.'); }
+      return true;
+    } catch { setErr('Tidak dapat terhubung ke server.'); return false; }
     finally { setBusy(false); }
   }
+  const sizesDirty = open && (JSON.stringify(draft) !== JSON.stringify(sizes) || !!text.trim());
+  useUnsavedChanges('uniform-sizes-list-draft', { dirty: sizesDirty, save: submit, discard: () => { setDraft(sizes); setText(''); setErr(''); }, label: 'Pengaturan jenis ukuran seragam' });
 
   return (
-    <Modal open={open} onClose={onClose} title="Jenis Ukuran Seragam">
+    <Modal open={open} onClose={onClose} title="Jenis Ukuran Seragam"
+      dirty={sizesDirty} onSave={submit} onDiscard={() => { setDraft(sizes); setText(''); setErr(''); }} busy={busy}>
       <p className="text-xs text-slate-500">Urutan di sini = urutan pilihan di tabel. Menghapus ukuran tidak mengubah data siswa yang sudah memakainya (tetap tersimpan, ditandai “tidak aktif”).</p>
       <ul className="mt-3 max-h-[40vh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
         {draft.map((s, i) => (
@@ -391,7 +407,7 @@ function SizesModal({ open, onClose, sizes, usage, onSaved }) {
       </div>
       {err && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{err}</p>}
       <div className="mt-4 flex justify-end gap-2">
-        <button className="btn-ghost" onClick={onClose} disabled={busy}>Batal</button>
+        <button type="button" data-modal-close className="btn-ghost" onClick={onClose} disabled={busy}>Batal</button>
         <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}Simpan Jenis Ukuran</button>
       </div>
     </Modal>

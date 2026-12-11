@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, ExternalLink, Info, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge, Field, Modal } from './ui';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { DESC_MAX, PLATFORMS, wantsEmbed } from '@/lib/social';
 
 const COLOR = { instagram: 'violet', tiktok: 'slate', youtube: 'red' };
@@ -35,14 +36,35 @@ export default function SosmedClient() {
     } catch { setMsg({ ok: false, t: 'Tidak dapat terhubung ke server.' }); return false; }
     finally { setBusy(false); }
   }
+  async function addContent() {
+    if (!url.trim()) return false;
+    const ok = await call({ action: 'add', url, desc }, 'Konten ditambahkan. Cek di Beranda.');
+    if (ok) { setUrl(''); setDesc(''); }
+    return ok;
+  }
   async function add(e) {
     e.preventDefault();
-    if (await call({ action: 'add', url, desc }, 'Konten ditambahkan. Cek di Beranda.')) { setUrl(''); setDesc(''); }
+    await addContent();
+  }
+  async function saveEditContent() {
+    if (!edit) return false;
+    const ok = await call({ action: 'update', key: edit.key, desc: edit.desc, embed: edit.embed }, 'Perubahan disimpan.');
+    if (ok) setEdit(null);
+    return ok;
   }
   async function saveEdit(e) {
     e.preventDefault();
-    if (await call({ action: 'update', key: edit.key, desc: edit.desc, embed: edit.embed }, 'Perubahan disimpan.')) setEdit(null);
+    await saveEditContent();
   }
+  const editDirty = !!edit && (edit.desc !== edit.initialDesc || edit.embed !== edit.initialEmbed);
+  const addDirty = !!url.trim() || !!desc.trim();
+  async function savePending() {
+    if (editDirty && !(await saveEditContent())) return false;
+    if (addDirty && !(await addContent())) return false;
+    return true;
+  }
+  function discardPending() { setUrl(''); setDesc(''); setEdit(null); }
+  useUnsavedChanges('social-content-drafts', { dirty: editDirty || addDirty, save: savePending, discard: discardPending, label: 'Draft konten media sosial' });
 
   if (!items) return <p className="flex items-center gap-2 p-6 text-slate-500"><Loader2 className="animate-spin" size={18} />Memuat…</p>;
   return (
@@ -94,7 +116,7 @@ export default function SosmedClient() {
                   <div className="flex gap-1.5">
                     <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" disabled={busy || i === 0} onClick={() => call({ action: 'move', key: keyOf(it), dir: 'up' })} aria-label="Naikkan"><ArrowUp size={13} /></button>
                     <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" disabled={busy || i === items.length - 1} onClick={() => call({ action: 'move', key: keyOf(it), dir: 'down' })} aria-label="Turunkan"><ArrowDown size={13} /></button>
-                    <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" disabled={busy} onClick={() => { setMsg(null); setEdit({ key: keyOf(it), platform: it.platform, desc: it.desc || '', embed: wantsEmbed(it) }); }}><Pencil size={13} />Edit</button>
+                    <button className="btn-ghost !px-2.5 !py-1.5 !text-xs" disabled={busy} onClick={() => { setMsg(null); setEdit({ key: keyOf(it), platform: it.platform, desc: it.desc || '', embed: wantsEmbed(it), initialDesc: it.desc || '', initialEmbed: wantsEmbed(it) }); }}><Pencil size={13} />Edit</button>
                     <button className="btn-ghost !px-2.5 !py-1.5 !text-xs !text-red-600" disabled={busy} onClick={() => { if (confirm('Hapus konten ini dari Beranda?')) call({ action: 'remove', key: keyOf(it) }, 'Konten dihapus.'); }}><Trash2 size={13} />Hapus</button>
                   </div>
                 </td>
@@ -104,7 +126,8 @@ export default function SosmedClient() {
         </table>
       </div>
 
-      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit Konten">
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit Konten" dirty={editDirty}
+        onSave={saveEditContent} onDiscard={() => setEdit(null)} busy={busy}>
         {edit && (
           <form onSubmit={saveEdit} className="space-y-3">
             <Field label="Deskripsi" hint={`${edit.desc.length}/${DESC_MAX} karakter. Kosongkan bila tidak ingin menampilkan deskripsi.`}>

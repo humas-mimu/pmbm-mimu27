@@ -5,6 +5,7 @@ import { Archive, FileSpreadsheet, FileText, Loader2, Pencil, Printer, RotateCcw
 import { Badge, Modal } from './ui';
 import HScroll from './HScroll';
 import { fmtDateShort, fmtDateTime } from '@/lib/utils';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { exportCsv, exportXlsx } from '@/lib/exportRekap';
 
 const sel = 'input !w-auto !py-2';
@@ -68,8 +69,13 @@ export default function RekapClient({ role }) {
     patch(r.id, { action: 'checklist', is_akta_kelahiran: r.is_akta_kelahiran, is_ktp_ortu: r.is_ktp_ortu, is_kk: r.is_kk, [k]: !r[k] });
   }
   async function doCancel() {
-    if (await patch(cancelRow.id, { action: 'cancel', reason })) { setCancelRow(null); setReason(''); }
+    if (!cancelRow) return false;
+    const ok = await patch(cancelRow.id, { action: 'cancel', reason });
+    if (ok) { setCancelRow(null); setReason(''); return true; }
+    return false;
   }
+  const archiveReasonDirty = !!cancelRow && !!reason.trim();
+  useUnsavedChanges('archive-reason-draft', { dirty: archiveReasonDirty, save: doCancel, discard: () => { setCancelRow(null); setReason(''); }, label: 'Alasan pengarsipan pendaftar' });
 
   async function doDelete() {
     setBusyId(delRow.id);
@@ -195,14 +201,15 @@ export default function RekapClient({ role }) {
         )}
       </Modal>
 
-      <Modal open={!!cancelRow} onClose={() => setCancelRow(null)} title="Arsipkan Pendaftar?">
+      <Modal open={!!cancelRow} onClose={() => setCancelRow(null)} title="Arsipkan Pendaftar?"
+        dirty={archiveReasonDirty} onSave={doCancel} onDiscard={() => setReason('')} busy={!!busyId}>
         {cancelRow && (
           <>
             <p className="text-sm text-slate-600"><b>{cancelRow.nama_siswa}</b> ({cancelRow.registration_id}) akan dipindahkan ke tab Arsip. Data <b>tidak dihapus</b> dan bisa dipulihkan kapan saja.</p>
             <label className="label mt-3">Alasan (opsional)</label>
             <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Contoh: pindah sekolah / mengundurkan diri" />
             <div className="mt-4 flex justify-end gap-2">
-              <button className="btn-ghost" onClick={() => setCancelRow(null)}>Batal</button>
+              <button type="button" data-modal-close className="btn-ghost" onClick={() => setCancelRow(null)}>Batal</button>
               <button className="btn-danger" onClick={doCancel} disabled={busyId === cancelRow.id}>Ya, Arsipkan</button>
             </div>
           </>

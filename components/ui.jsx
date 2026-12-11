@@ -16,16 +16,68 @@ export function Field({ label, required, error, hint, children, className = '' }
   );
 }
 
-export function Modal({ open, onClose, title, children, tone = 'default' }) {
+export function Modal({ open, onClose, title, children, tone = 'default', dirty = false, onSave, onDiscard, busy = false }) {
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [savingClose, setSavingClose] = useState(false);
+  const [closeError, setCloseError] = useState('');
+  useEffect(() => {
+    if (!open) { setConfirmClose(false); setSavingClose(false); setCloseError(''); }
+  }, [open]);
   if (!open) return null;
+
+  const requestClose = () => {
+    if (busy || savingClose) return;
+    if (dirty) { setConfirmClose(true); setCloseError(''); }
+    else onClose?.();
+  };
+  async function saveAndClose() {
+    if (typeof onSave !== 'function') { setCloseError('Perubahan ini belum memiliki proses penyimpanan.'); return; }
+    setSavingClose(true); setCloseError('');
+    try {
+      const ok = await onSave();
+      if (ok === false) { setCloseError('Perubahan belum berhasil disimpan. Periksa pesan kesalahan pada formulir.'); return; }
+      setConfirmClose(false);
+      onClose?.();
+    } catch (error) {
+      setCloseError(error?.message || 'Gagal menyimpan perubahan.');
+    } finally { setSavingClose(false); }
+  }
+  async function discardAndClose() {
+    if (busy || savingClose) return;
+    try { await onDiscard?.(); } finally { setConfirmClose(false); onClose?.(); }
+  }
+
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center" onClick={onClose}>
+    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
+      onClickCapture={(event) => {
+        const closeControl = event.target instanceof Element && event.target.closest('[data-modal-close]');
+        if (closeControl) { event.preventDefault(); event.stopPropagation(); requestClose(); }
+      }}
+      onClick={requestClose}>
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h3 className={`text-lg font-bold ${tone === 'warn' ? 'text-amber-700' : 'text-slate-900'}`}>{title}</h3>
-          <button onClick={onClose} aria-label="Tutup" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
-        </div>
-        {children}
+        {confirmClose ? (
+          <>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <h3 className="text-lg font-bold text-amber-700">Perubahan belum disimpan</h3>
+              <button type="button" onClick={() => setConfirmClose(false)} aria-label="Kembali mengedit" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-600">Anda mengubah atau mengisi data yang belum disimpan. Simpan dahulu sebelum menutup panel ini?</p>
+            {closeError && <p className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700">{closeError}</p>}
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" className="btn-ghost justify-center" onClick={() => setConfirmClose(false)} disabled={savingClose || busy}>Kembali Mengedit</button>
+              <button type="button" className="btn-ghost justify-center !text-red-700" onClick={discardAndClose} disabled={savingClose || busy}>Jangan Simpan</button>
+              <button type="button" className="btn-primary justify-center" onClick={saveAndClose} disabled={savingClose || busy}>{savingClose ? 'Menyimpan…' : 'Simpan & Tutup'}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <h3 className={`text-lg font-bold ${tone === 'warn' ? 'text-amber-700' : 'text-slate-900'}`}>{title}</h3>
+              <button type="button" onClick={requestClose} aria-label="Tutup" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
+            </div>
+            {children}
+          </>
+        )}
       </div>
     </div>
   );

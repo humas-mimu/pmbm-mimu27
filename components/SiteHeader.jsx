@@ -6,11 +6,13 @@ import { useNavigate } from '@/lib/useNavigate';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, CircleDollarSign, ClipboardList, FileText, Home, LayoutDashboard, LogIn, LogOut, Menu, Search, Settings, Share2, Shirt, Users, Wallet, X } from 'lucide-react';
 import { Logo } from './ui';
+import { useUnsavedAction } from './UnsavedChangesProvider';
 
 export default function SiteHeader({ settings, user }) {
   const path = usePathname();
   const router = useRouter();
   const { go, pending } = useNavigate();
+  const runGuardedAction = useUnsavedAction();
   const [leaving, setLeaving] = useState(false);
   const [open, setOpen] = useState(false);     // menu HP
   const [acc, setAcc] = useState(false);       // dropdown akun
@@ -58,12 +60,13 @@ export default function SiteHeader({ settings, user }) {
   // Header tidak dilepas saat pindah halaman, jadi `leaving` harus dimatikan sendiri begitu navigasi selesai.
   const [navStarted, setNavStarted] = useState(false);
   useEffect(() => { if (leaving && navStarted && !pending) { setLeaving(false); setNavStarted(false); } }, [leaving, navStarted, pending]);
-  async function logout() {
+  async function logoutNow() {
     setLeaving(true); setOpen(false); setAcc(false);
     try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
     go('/login');
     setNavStarted(true);   // dibatch dengan pending=true -> tidak ada celah tanpa animasi
   }
+  function logout() { runGuardedAction(logoutNow); }
 
   return (
     <>

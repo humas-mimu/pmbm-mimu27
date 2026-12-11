@@ -5,6 +5,7 @@ import { MAX_WAVES, isoToWibInput, normalizeWaves, wibInputToIso } from '@/lib/r
 import { Field, Logo } from './ui';
 import LoadingOverlay from './LoadingOverlay';
 import { useNavigate } from '@/lib/useNavigate';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 
 // Logo diperkecil lalu disimpan sebagai data URL (tidak perlu storage terpisah, dan aman untuk tiket PNG)
 function fileToLogo(file) {
@@ -64,6 +65,8 @@ export default function SettingsClient({ initial }) {
   const toRows = (list) => normalizeWaves(list).map((w) => ({ name: w.name, open: isoToWibInput(w.open_at), close: isoToWibInput(w.close_at) }));
   const [schedOn, setSchedOn] = useState(!!initial.registration_schedule_enabled);
   const [waves, setWaves] = useState(() => toRows(initial.registration_waves));
+  const savedSnapshot = useRef(null);
+  if (!savedSnapshot.current) savedSnapshot.current = { f, schedOn, waves };
   const setWave = (i, k, v) => setWaves((p) => p.map((w, j) => (j === i ? { ...w, [k]: v } : w)));
   const addWave = () => setWaves((p) => [...p, { name: `Gelombang ${p.length + 1}`, open: '', close: '' }]);
   const [msg, setMsg] = useState(null);
@@ -85,8 +88,8 @@ export default function SettingsClient({ initial }) {
     try { set('favicon_url', await fileToFavicon(file)); setMsg(null); }
     catch (er) { setMsg({ ok: false, t: er.message }); }
   }
-  async function save(e) {
-    e.preventDefault(); setMsg(null);
+  async function saveChanges() {
+    setMsg(null);
     const payloadWaves = waves.map((w) => ({ name: w.name, open_at: wibInputToIso(w.open), close_at: wibInputToIso(w.close) }));
     setSaving(true);
     try {
@@ -94,14 +97,32 @@ export default function SettingsClient({ initial }) {
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         const d = j.settings || {};
-        setSchedOn(!!d.registration_schedule_enabled); setWaves(toRows(d.registration_waves));
-        setF((p) => ({ ...p, ...d, instagram_url: d.instagram_url || '', tiktok_url: d.tiktok_url || '', whatsapp_group_link: d.whatsapp_group_link || '', logo_url: d.logo_url || null, favicon_url: d.favicon_url || null }));
+        const nextWaves = toRows(d.registration_waves);
+        const nextForm = { ...f, ...d, instagram_url: d.instagram_url || '', tiktok_url: d.tiktok_url || '', whatsapp_group_link: d.whatsapp_group_link || '', logo_url: d.logo_url || null, favicon_url: d.favicon_url || null };
+        setSchedOn(!!d.registration_schedule_enabled); setWaves(nextWaves); setF(nextForm);
+        savedSnapshot.current = { f: nextForm, schedOn: !!d.registration_schedule_enabled, waves: nextWaves };
         show({ ok: true, t: `Pengaturan berhasil disimpan ke database.${d.whatsapp_group_link ? ` Link grup: ${d.whatsapp_group_link}` : ' (Link grup WhatsApp kosong)'}` });
         refresh();
-      } else show({ ok: false, t: `Gagal menyimpan (kode ${r.status}): ${j.error || 'terjadi kesalahan.'}` });
-    } catch { show({ ok: false, t: 'Tidak dapat terhubung ke server.' }); }
-    finally { setSaving(false); }
+        return true;
+      }
+      show({ ok: false, t: `Gagal menyimpan (kode ${r.status}): ${j.error || 'terjadi kesalahan.'}` });
+      return false;
+    } catch {
+      show({ ok: false, t: 'Tidak dapat terhubung ke server.' });
+      return false;
+    } finally { setSaving(false); }
   }
+  async function save(e) {
+    e?.preventDefault?.();
+    return saveChanges();
+  }
+  const dirty = !!savedSnapshot.current && JSON.stringify({ f, schedOn, waves }) !== JSON.stringify(savedSnapshot.current);
+  function discardChanges() {
+    const saved = savedSnapshot.current;
+    if (!saved) return;
+    setF(saved.f); setSchedOn(saved.schedOn); setWaves(saved.waves); setMsg(null);
+  }
+  useUnsavedChanges('school-settings', { dirty, save: saveChanges, discard: discardChanges, label: 'Settings identitas dan jadwal pendaftaran' });
 
   return (
     <>

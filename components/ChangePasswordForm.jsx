@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import LoadingOverlay from './LoadingOverlay';
 import { useNavigate } from '@/lib/useNavigate';
+import { useUnsavedAction, useUnsavedChanges } from './UnsavedChangesProvider';
 import { Eye, EyeOff, KeyRound, Loader2, LogOut, ShieldAlert } from 'lucide-react';
 
 function PwField({ label, value, onChange, autoComplete, hint }) {
@@ -23,30 +24,39 @@ function PwField({ label, value, onChange, autoComplete, hint }) {
 
 export default function ChangePasswordForm({ name, forced }) {
   const { go, pending } = useNavigate();
+  const runGuardedAction = useUnsavedAction();
   const [f, setF] = useState({ current: '', next: '', again: '' });
   const [err, setErr] = useState('');
   const [sending, setSending] = useState(false);
   const [leaving, setLeaving] = useState(false);   // true = proses logout (tetap true sampai halaman berganti)
   const busy = sending || leaving || pending;
 
-  async function submit(e) {
-    e.preventDefault(); setErr('');
-    if (f.next.length < 8) return setErr('Password baru minimal 8 karakter.');
-    if (f.next !== f.again) return setErr('Konfirmasi password baru tidak sama.');
+  async function persistPassword() {
+    setErr('');
+    if (f.next.length < 8) { setErr('Password baru minimal 8 karakter.'); return false; }
+    if (f.next !== f.again) { setErr('Konfirmasi password baru tidak sama.'); return false; }
     setSending(true);
     try {
       const r = await fetch('/api/auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current_password: f.current, new_password: f.next }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(j.error || 'Gagal mengganti password.'); return; }
-      go('/dashboard');
-    } catch { setErr('Tidak dapat terhubung ke server.'); }
+      if (!r.ok) { setErr(j.error || 'Gagal mengganti password.'); return false; }
+      setF({ current: '', next: '', again: '' });
+      return true;
+    } catch { setErr('Tidak dapat terhubung ke server.'); return false; }
     finally { setSending(false); }
   }
-  async function logout() {
+  async function submit(e) {
+    e.preventDefault();
+    if (await persistPassword()) go('/dashboard');
+  }
+  const dirty = !!(f.current || f.next || f.again);
+  useUnsavedChanges('change-password-draft', { dirty, save: persistPassword, discard: () => { setF({ current: '', next: '', again: '' }); setErr(''); }, label: 'Formulir ganti password' });
+  async function logoutNow() {
     setLeaving(true);
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     go('/login');   // overlay tetap tampil sampai /login siap; komponen ini lalu dilepas
   }
+  function logout() { runGuardedAction(logoutNow); }
 
   return (
     <div className="mx-auto max-w-md py-4 sm:py-8">

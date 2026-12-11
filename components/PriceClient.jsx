@@ -63,6 +63,22 @@ function getTargetLabel(config, rule) {
   return item.name;
 }
 
+function extraGroupsSnapshot(config) {
+  const genders = config?.genders || {};
+  return ['LAKI-LAKI', 'PEREMPUAN'].flatMap((gender) =>
+    (genders[gender]?.uniforms || []).map((item) => ({
+      gender,
+      itemId: String(item.id || ''),
+      extraName: item.extra == null ? null : String(item.extra.name || ''),
+      groups: (Array.isArray(item.extra?.groups) ? item.extra.groups : []).map((group) => ({
+        id: String(group.id || ''),
+        sizes: (Array.isArray(group.sizes) ? group.sizes : []).map(String),
+        price: Number(group.price),
+      })),
+    })),
+  );
+}
+
 export default function PriceClient() {
   const [config, setConfig] = useState(null);
   const [savedConfig, setSavedConfig] = useState(null);
@@ -203,8 +219,13 @@ export default function PriceClient() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Gagal menyimpan pengaturan.');
-      if (!j.config?.genders?.['LAKI-LAKI'] || !j.config?.genders?.PEREMPUAN) {
-        throw new Error('Server tidak mengembalikan konfigurasi harga yang tersimpan. Muat ulang halaman sebelum mencoba lagi.');
+      if (!j.config?.genders?.['LAKI-LAKI'] || !j.config?.genders?.PEREMPUAN || j.verified !== true) {
+        throw new Error('Server belum dapat memverifikasi konfigurasi harga yang tersimpan. Isian tetap dipertahankan; jangan muat ulang halaman dahulu.');
+      }
+      const submittedExtraGroups = JSON.stringify(extraGroupsSnapshot(configToSave));
+      const persistedExtraGroups = JSON.stringify(extraGroupsSnapshot(j.config));
+      if (submittedExtraGroups !== persistedExtraGroups) {
+        throw new Error('Kelompok harga komponen tambahan tidak sama dengan data yang dibaca kembali dari server. Isian tetap dipertahankan dan belum dianggap tersimpan.');
       }
       setConfig(j.config);
       setSavedConfig(j.config);
@@ -292,9 +313,9 @@ export default function PriceClient() {
                           <button type="button" onClick={() => removeExtra(item.id)} className="rounded-lg p-1.5 text-red-600 hover:bg-red-50" title="Hapus komponen tambahan"><Trash2 size={15} /></button>
                         </div>
                         <div className="mb-3"><label className="label">Nama komponen</label><input className="input" maxLength={120} value={item.extra.name || ''} onChange={(e) => changeExtra(item.id, { name: e.target.value })} placeholder="Contoh: JILBAB / ROMPI" /></div>
-                        <PriceGroups title={`Harga ${item.extra.name || 'komponen'} berdasarkan ukuran atasan`} groups={item.extra.groups || []} sizes={sizes}
+                        <PriceGroups title={`Harga ${item.extra.name || 'komponen'} berdasarkan ukuran`} groups={item.extra.groups || []} sizes={sizes}
                           onAdd={() => addExtraGroup(item.id)} onChange={(groupId, patch) => changeExtraGroup(item.id, groupId, patch)} onRemove={(groupId) => removeExtraGroup(item.id, groupId)} />
-                        <p className="mt-2 text-[11px] text-violet-800">Harga {item.extra.name || 'komponen'} mengikuti ukuran atasan (ukuran baju) siswa. Kelompok ukuran komponen ini dapat diatur terpisah dari kelompok harga atasan seragam. Total komponen akan dijumlahkan otomatis dengan seragam.</p>
+                        <p className="mt-2 text-[11px] text-violet-800">Acuan ukuran saat menghitung tagihan adalah ukuran baju siswa pada formulir. Contoh: jika ukuran baju siswa M, sistem mengambil harga dari kelompok komponen yang mencakup ukuran M. Kelompok dan nominal komponen ini tetap diatur terpisah dari harga atasan/bawahan seragam.</p>
                       </div>
                     ) : (
                       <button type="button" onClick={() => addExtra(item.id)} className="btn-ghost !py-2 !text-xs"><Plus size={14} />Tambah Komponen Tambahan</button>

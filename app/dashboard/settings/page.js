@@ -7,6 +7,6 @@ export const metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
   const user = await getUser();
-  if (!user || user.role !== 'ADMIN') redirect('/dashboard/rekap');
+  if (!user || !['ADMIN', 'PENANGGUNG_JAWAB'].includes(user.role)) redirect('/dashboard/rekap');
   return <SettingsClient initial={await getSettingsFresh()} />;
 }

@@ -12,7 +12,7 @@ export async function GET() {
 }
 
 export async function PUT(req) {
-  const auth = await requireUser(['ADMIN']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB']);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const b = await req.json().catch(() => ({}));
   const s = (v) => String(v ?? '').trim();

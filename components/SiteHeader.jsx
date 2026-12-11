@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import LoadingOverlay from './LoadingOverlay';
 import { useNavigate } from '@/lib/useNavigate';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ClipboardList, FileText, Home, LayoutDashboard, LogIn, LogOut, Menu, Search, Settings, Share2, Shirt, Users, X } from 'lucide-react';
+import { ChevronDown, CircleDollarSign, ClipboardList, FileText, Home, LayoutDashboard, LogIn, LogOut, Menu, Search, Settings, Share2, Shirt, Users, Wallet, X } from 'lucide-react';
 import { Logo } from './ui';
 
 export default function SiteHeader({ settings, user }) {
@@ -16,19 +16,24 @@ export default function SiteHeader({ settings, user }) {
   const [acc, setAcc] = useState(false);       // dropdown akun
   const accRef = useRef(null);
   const isAdmin = user?.role === 'ADMIN';
-  const canUniform = user?.role === 'ADMIN' || user?.role === 'GURU';   // menu Ukuran Seragam: hanya Admin & Guru
+  const isAdminLike = ['ADMIN', 'PENANGGUNG_JAWAB'].includes(user?.role);
+  const isFinance = user?.role === 'KEUANGAN';
+  const canUniform = ['ADMIN', 'GURU', 'KOPERASI', 'PENANGGUNG_JAWAB'].includes(user?.role);
+  const canSettlement = ['ADMIN', 'GURU', 'KOPERASI', 'KEUANGAN', 'PENANGGUNG_JAWAB'].includes(user?.role);
 
   const links = [
     { href: '/', label: 'Beranda', icon: Home },
     { href: '/daftar', label: 'Formulir Pendaftaran', icon: FileText },
-    { href: '/cek-pendaftaran', label: 'Cek Pendaftaran', icon: Search },
+    ...(!isFinance ? [{ href: '/cek-pendaftaran', label: 'Cek Pendaftaran', icon: Search }] : []),
     ...(canUniform ? [{ href: '/dashboard/ukuran-seragam', label: 'Ukuran Seragam', icon: Shirt }] : []),
   ];
   const accountItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/dashboard/rekap', label: 'Rekap Data', icon: ClipboardList },
-    ...(isAdmin ? [
-      { href: '/dashboard/guru', label: 'Akun Guru', icon: Users },
+    ...(canSettlement ? [{ href: '/dashboard/pelunasan', label: 'Pelunasan', icon: Wallet }] : []),
+    ...(['ADMIN', 'KOPERASI', 'PENANGGUNG_JAWAB'].includes(user?.role) ? [{ href: '/dashboard/price', label: 'Price', icon: CircleDollarSign }] : []),
+    ...(isAdmin ? [{ href: '/dashboard/guru', label: 'Akun Petugas', icon: Users }] : []),
+    ...(isAdminLike ? [
       { href: '/dashboard/sosmed', label: 'Konten Sosmed', icon: Share2 },
       { href: '/dashboard/settings', label: 'Settings', icon: Settings },
     ] : []),
@@ -88,7 +93,7 @@ export default function SiteHeader({ settings, user }) {
                   <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-600 text-sm font-extrabold text-white">{user.name.charAt(0).toUpperCase()}</span>
                   <span className="max-w-[150px] text-left leading-tight">
                     <span className="block truncate text-xs font-bold text-slate-800">{user.name}</span>
-                    <span className={`block text-[10px] font-bold uppercase tracking-wider ${isAdmin ? 'text-blue-600' : 'text-emerald-700'}`}>{user.role}</span>
+                    <span className={`block text-[10px] font-bold uppercase tracking-wider ${isAdminLike ? 'text-blue-600' : 'text-emerald-700'}`}>{user.role === 'PENANGGUNG_JAWAB' ? 'PENANGGUNG JAWAB' : user.role}</span>
                   </span>
                   <ChevronDown size={16} className={`text-slate-500 transition ${acc ? 'rotate-180' : ''}`} />
                 </button>
@@ -96,7 +101,7 @@ export default function SiteHeader({ settings, user }) {
                   <div role="menu" className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
                     <div className="mb-1 border-b border-slate-100 px-3 pb-2.5 pt-2">
                       <div className="truncate text-sm font-bold text-slate-900">{user.name}</div>
-                      <div className="text-xs text-slate-500">Login sebagai {user.role}</div>
+                      <div className="text-xs text-slate-500">Login sebagai {user.role === 'PENANGGUNG_JAWAB' ? 'PENANGGUNG JAWAB' : user.role}</div>
                     </div>
                     {accountItems.map(({ href, label, icon: Icon }) => (
                       <Link key={href} href={href} role="menuitem"
@@ -127,7 +132,7 @@ export default function SiteHeader({ settings, user }) {
               <div className="mt-2 space-y-1 border-t border-slate-100 pt-3">
                 <div className="flex items-center gap-3 px-1 pb-2">
                   <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-600 text-sm font-extrabold text-white">{user.name.charAt(0).toUpperCase()}</span>
-                  <span className="leading-tight"><b className="block text-sm text-slate-900">{user.name}</b><span className={`text-[10px] font-bold uppercase tracking-wider ${isAdmin ? 'text-blue-600' : 'text-emerald-700'}`}>{user.role}</span></span>
+                  <span className="leading-tight"><b className="block text-sm text-slate-900">{user.name}</b><span className={`text-[10px] font-bold uppercase tracking-wider ${isAdminLike ? 'text-blue-600' : 'text-emerald-700'}`}>{user.role === 'PENANGGUNG_JAWAB' ? 'PENANGGUNG JAWAB' : user.role}</span></span>
                 </div>
                 {accountItems.map(({ href, label, icon: Icon }) => (
                   <Link key={href} href={href} className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm ${cls(href)}`}><Icon size={16} />{label}</Link>

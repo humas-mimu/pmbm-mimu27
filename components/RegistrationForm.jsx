@@ -52,6 +52,7 @@ function Pill({ active, onClick, children }) {
 export default function RegistrationForm({ staff = null, settings, mode = 'create', initial = null, registrantId = null, serverNow = 0 }) {
   const { go, refresh, pending } = useNavigate();
   const isEdit = mode === 'edit';
+  const registrationBlocked = !isEdit && ['KOPERASI', 'KEUANGAN'].includes(staff?.role);
   // Jadwal gelombang: hanya mengunci formulir ONLINE publik. Petugas (offline) & mode edit tidak terkunci.
   const gate = useRegistrationGate(settings, serverNow);
   const locked = !isEdit && !staff && gate.status.state !== 'open';
@@ -141,6 +142,25 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
     try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
     refresh();
     setLeaving(false);
+  }
+
+  // Akun Koperasi/Keuangan dapat membuka halaman Formulir, tetapi tidak diberi akses menginput.
+  if (registrationBlocked) {
+    return (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-4" role="dialog" aria-modal="true" aria-labelledby="form-access-title">
+        <section className="w-full max-w-md overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-2xl">
+          <div className="flex items-center gap-3 bg-amber-500 px-5 py-5 text-white">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/20"><ShieldAlert size={25} /></div>
+            <div><p className="text-[10px] font-bold uppercase tracking-widest text-amber-100">Pembatasan Hak Akses</p><h1 id="form-access-title" className="font-heading text-xl font-extrabold">Formulir Tidak Dapat Diinput</h1></div>
+          </div>
+          <div className="space-y-3 p-5 sm:p-6">
+            <p className="text-sm leading-relaxed text-slate-700">Akun <b>{staff.role}</b> Anda memiliki akses terbatas dan tidak memiliki izin untuk menginput Formulir Pendaftaran.</p>
+            <p className="text-sm text-slate-600">Silakan gunakan menu yang tersedia sesuai hak akses akun Anda. Hubungi Admin apabila membutuhkan izin input pendaftaran.</p>
+            <Link href="/dashboard" className="pbtn-primary mt-2 w-full justify-center"><ArrowLeft size={16} />Kembali ke Dashboard</Link>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   // ---------- Gerbang konfirmasi jalur OFFLINE ----------

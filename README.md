@@ -42,7 +42,7 @@ Website Penerimaan Murid Baru Madrasah (Next.js + Supabase). Bisa di-hosting **g
 - Sistem **memaksa ganti password** saat login pertama (halaman `/ganti-password`); dashboard terkunci sampai password diganti.
 - **Login dan ganti password SEKARANG JUGA, sebelum alamat situs dibagikan ke siapa pun.** Password bawaan bersifat publik; siapa pun yang login lebih dulu dapat mengambil alih akun admin.
 - Isi menu **Settings** (logo, alamat, link grup WhatsApp, nomor panitia).
-- Buat akun Guru/Panitia di menu *Akun Guru*.
+- Buat akun petugas (Admin, Penanggung Jawab, Guru, Koperasi, atau Keuangan) di menu *Akun Petugas*.
 
 ## E. Jaga database tetap aktif (penting!)
 Database gratis Supabase dijeda bila ±1 minggu tanpa aktivitas. Agar aman:
@@ -83,13 +83,18 @@ Kontrol geser muncul **hanya saat kursor berada di zonanya**: kursor di bagian *
 Shift + roda mouse, atau tombol panah keyboard (klik tabel dulu). Di layar sentuh semua kontrol selalu tampil.
 
 ## Ukuran Seragam
-Menu **Ukuran Seragam** (di kanan *Cek Pendaftaran*, hanya tampil untuk **Admin & Guru**). Pilih ukuran Baju, Celana/Rok & Kaos Olahraga langsung di kolom tabel, isi Lain-lain bila perlu, lalu tekan **Simpan** — semua baris yang diedit tersimpan sekaligus (satu transaksi).
+Menu **Ukuran Seragam** (tampil untuk **Admin, Penanggung Jawab, Guru & Koperasi**). Pilih ukuran Baju, Celana/Rok & Kaos Olahraga langsung di kolom tabel, isi Lain-lain bila perlu, lalu tekan **Simpan** — semua baris yang diedit tersimpan sekaligus (satu transaksi).
 Klik di luar kolom input saat ada perubahan memunculkan panel *Simpan / Buang / Lanjut Mengedit*. Ada pencarian dan Export Excel/CSV.
 Data otomatis tampil di tabel *Ukuran Seragam* pada **Bukti Pendaftaran** dan di hasil **Cek Pendaftaran** (hanya bila sudah diisi).
-**Admin** mengubah daftar jenis ukuran lewat tombol **Jenis Ukuran** (tambah/hapus/urutan), tanpa mengubah kode.
+**Admin, Penanggung Jawab, dan Koperasi** dapat mengubah daftar jenis ukuran lewat tombol **Jenis Ukuran** (tambah/hapus/urutan), tanpa mengubah kode.
 
-## Akun Guru
-Admin dapat mengubah Nama, Username, dan Role (tombol **Edit**), mereset password, serta menonaktifkan akun. Role akun sendiri tidak dapat diturunkan.
+## Akun Petugas
+Admin dapat membuat dan mengelola akun dengan lima role: **ADMIN**, **PENANGGUNG JAWAB**, **GURU**, **KOPERASI**, dan **KEUANGAN**. Admin dapat mengubah Nama, Username, dan Role (tombol **Edit**), mereset password, serta menonaktifkan akun. Role akun sendiri tidak dapat diturunkan. Akun KOPERASI dan KEUANGAN tidak diwajibkan reset password saat login pertama kali.
+
+- **KOPERASI**: dapat melihat/mengelola Rekap Data tanpa arsip, pemulihan arsip, atau hapus; dapat mengatur ukuran seragam dan jenis ukuran; mendapat akses **Price**, **Pelunasan**, dan **Catat Pembayaran**; tidak dapat menginput Formulir.
+- **KEUANGAN**: hanya melihat Pelunasan dan Rekap Data; tidak dapat mencatat pembayaran atau mengubah data; pada Rekap hanya tersedia aksi Cetak; halaman Formulir dapat dibuka tetapi input dibatasi.
+- **PENANGGUNG JAWAB**: memiliki kewenangan seperti ADMIN pada Dashboard, Formulir, Rekap Data (termasuk edit, arsip/pulihkan, hapus permanen), Ukuran Seragam, Price, Pelunasan/Catat Pembayaran, Konten Sosmed, dan Settings. Role ini **tidak dapat membuka atau menggunakan Akun Petugas**; halaman dan API manajemen akun tetap khusus ADMIN.
+- **ADMIN/GURU**: mengikuti kewenangan yang sudah berlaku sebelum role tambahan.
 
 ## Rekomendasi Asal Sekolah
 Daftar ada di `public/data/sekolah.txt` (satu nama sekolah per baris). Tambah/ubah barisnya sesuai kebutuhan lalu deploy ulang.
@@ -113,10 +118,28 @@ Kolom Kabupaten/Kota, Kecamatan, dan Desa memberi **rekomendasi saat mengetik** 
 - Penguncian login: 5 kegagalan/15 menit per (akun + IP) dan 30 kegagalan/jam per akun (semua IP). Kegagalan dihitung sama untuk akun yang tidak ada, jadi tidak membocorkan keberadaan akun. Konsekuensi: orang lain dapat mengunci login satu akun sementara (maks. 1 jam) dengan sengaja gagal dari banyak IP; sesi yang sudah login tidak terpengaruh. Ubah angkanya di `app/api/auth/login/route.js`.
 - IP klien dibaca dari `x-vercel-forwarded-for` / `x-real-ip` (diisi platform), lalu entri PALING KANAN `x-forwarded-for`. Di Vercel ini aman. Bila di-host sendiri di belakang nginx, set `proxy_set_header X-Real-IP $remote_addr;` agar klien tidak bisa memalsukan IP. Banyak pengguna di satu Wi-Fi? Naikkan `RATE_LIMIT_MULTIPLIER` (lihat `.env.example`).
 - Formulir pendaftaran punya honeypot (kolom tersembunyi `kontak_alt`); bila terisi, pendaftaran ditolak.
-- Wajib ganti password (`must_change_password`): akun baru buatan Admin (Guru maupun Admin) dan Guru yang passwordnya direset Admin harus membuat password baru saat login berikutnya; Admin hanya sekali (login pertama). Reset password Admin lain/diri sendiri tidak memaksa ulang. Selama belum diganti, akun itu dianggap belum login (dashboard, API staf, dan mode petugas di formulir terkunci). Password baru: min. 8 karakter, bukan username, bukan password umum/bawaan; berhasil ganti = sesi di perangkat lain dicabut. Guru yang sudah ada sebelum fitur ini tidak dipaksa; untuk memaksa semuanya: `update users set must_change_password = true where role = 'GURU';`
+- Wajib ganti password (`must_change_password`): akun baru ADMIN/GURU/PENANGGUNG JAWAB buatan Admin harus membuat password baru saat login pertama; KOPERASI/KEUANGAN tidak diwajibkan reset saat login pertama. Guru yang passwordnya direset Admin harus membuat password baru saat login berikutnya. Reset password Admin lain/diri sendiri tidak memaksa ulang. Selama belum diganti, akun itu dianggap belum login (dashboard, API staf, dan mode petugas di formulir terkunci). Password baru: min. 8 karakter, bukan username, bukan password umum/bawaan; berhasil ganti = sesi di perangkat lain dicabut. Guru yang sudah ada sebelum fitur ini tidak dipaksa; untuk memaksa semuanya: `update users set must_change_password = true where role = 'GURU';`
 - Format ID: `<JALUR>-<tahun><inisial 2 huruf>-<kode acak 4>`. Inisial = huruf pertama dua kata depan nama (1 kata: dua huruf pertama). Kode acak (tanpa I/L/O/U) adalah bagian yang dirahasiakan; ID tidak berubah walau nama diedit. ID lama `ONMB-26001` tetap diterima. Tabel `counters`/`next_seq` tidak dipakai lagi (dibiarkan).
 - Modal "NIK sudah terdaftar" (sesuai PRD) menampilkan nama, ID, program, dan waktu daftar bagi siapa pun yang mengetik NIK tersebut.
   Bila dirasa terlalu terbuka, ubah `app/api/check-nik/route.js`.
-- Unduh/backup data berkala lewat tombol **Export Excel / CSV** (tersedia untuk Admin dan Guru). Hanya pendaftar **aktif** yang diekspor (arsip tidak ikut); kolom NIK, No. HP, RT, RW, dan Kode Pos berformat *Text* di Excel.
+- Unduh/backup data berkala lewat tombol **Export Excel / CSV** (tersedia untuk Admin, Penanggung Jawab, Guru, dan Koperasi). Hanya pendaftar **aktif** yang diekspor (arsip tidak ikut); kolom NIK, No. HP, RT, RW, dan Kode Pos berformat *Text* di Excel.
 - **Tahun Ajaran** dihitung otomatis dari tanggal pendaftaran: Agustus–Desember → tahun ajaran berikutnya (Nov 2026 = 2027/2028); Januari–Juli → tahun berjalan (Jan 2027 = 2027/2028).
-- Password akun disimpan terenkripsi satu arah (tidak bisa dilihat kembali). Lupa password → *Akun Guru → Reset Password* (password baru ditampilkan sekali dan bisa disalin).
+- Password akun disimpan terenkripsi satu arah (tidak bisa dilihat kembali). Lupa password → *Akun Petugas → Reset Password* (password baru ditampilkan sekali dan bisa disalin).
+
+
+### Fitur Price dan Pelunasan
+
+Setelah database versi sebelumnya aktif, jalankan `supabase/migrations/010_price_and_payments.sql` di Supabase SQL Editor. Migrasi ini menambahkan konfigurasi harga, snapshot tagihan, riwayat transaksi pembayaran, dan fungsi pencatatan pembayaran yang aman terhadap request bersamaan.
+
+## Price dan Pelunasan
+- Menu **Price** (Admin, Penanggung Jawab, dan Koperasi) menyimpan harga Laki-laki dan Perempuan secara terpisah. Kelompok harga ukuran dapat ditentukan sendiri dan pilihan ukurannya mengikuti daftar **Jenis Ukuran** pada menu Ukuran Seragam.
+- Item seragam berpasangan memiliki harga **Atasan + Bawahan** yang dijumlahkan otomatis; setelan olahraga memakai kolom ukuran olahraga. Item dan harga perlengkapan dapat ditambah, diubah, atau dihapus.
+- Menu **Pelunasan** menampilkan pendaftar berstatus `ACTIVE`, dengan aksi preview A4, cetak A4, dan catat pembayaran. Admin, Penanggung Jawab, Guru, dan Koperasi dapat mencatat pembayaran; Keuangan hanya dapat melihat dan mencetak. Pembayaran `BAYAR` menerima nominal sebagian, sedangkan `LUNAS` otomatis mencatat sisa tagihan. Riwayat transaksi menyimpan nama petugas.
+- Jalankan `supabase/migrations/010_price_and_payments.sql` pada database yang sudah berjalan. Untuk instalasi baru, gunakan `supabase/schema.sql` terbaru.
+- Harga seragam dari PDF acuan hanya berupa harga satu set; PDF tidak memisahkan nominal atasan dan bawahan. Karena itu konfigurasi harga atasan/bawahan harus diisi Admin melalui menu Price sebelum tagihan bisa dibayar. Harga perlengkapan awal mengikuti daftar PDF acuan tahun pelajaran 2027/2028.
+- Tagihan yang belum pernah dibayar mengikuti konfigurasi Price terbaru. Snapshot rincian tagihan dikunci secara atomik saat pembayaran pertama berhasil dicatat; pembayaran berikutnya, preview, dan cetak memakai snapshot yang sama. Jadi membuka atau mencetak halaman saja tidak mengunci harga.
+
+
+### Role KOPERASI, KEUANGAN, dan PENANGGUNG JAWAB (database lama)
+
+Untuk database yang sudah berjalan (termasuk yang sebelumnya menjalankan migration 011), jalankan `supabase/migrations/012_penanggung_jawab_role.sql` satu kali melalui Supabase SQL Editor. Migration ini memperbarui batas nilai `users.role` agar menerima kelima role sekaligus. Untuk instalasi baru, `supabase/schema.sql` terbaru sudah mencakup kelima role; tidak perlu menjalankan migration 012 secara terpisah.

@@ -263,8 +263,8 @@ export default function UkuranClient({ role }) {
           <select data-keep-edits className={sel} value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="ALL">Semua Data</option><option value="EMPTY">Belum Diisi</option><option value="FILLED">Sudah Diisi</option>
           </select>
-          {role === 'ADMIN' && (
-            <button data-keep-edits onClick={() => setSizeModal(true)} className="btn-ghost !py-2" title="Ubah daftar jenis ukuran (khusus Admin)"><Ruler size={15} />Jenis Ukuran</button>
+          {['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI'].includes(role) && (
+            <button data-keep-edits onClick={() => setSizeModal(true)} className="btn-ghost !py-2" title="Ubah daftar jenis ukuran"><Ruler size={15} />Jenis Ukuran</button>
           )}
           <button onClick={() => exportData('csv')} title="Data tersimpan, hanya pendaftar aktif" className="btn-ghost !py-2"><FileText size={15} />Export CSV</button>
           <button onClick={() => exportData('xlsx')} title="Data tersimpan, hanya pendaftar aktif" className="btn-ghost !py-2"><FileSpreadsheet size={15} />Export Excel</button>
@@ -329,7 +329,7 @@ export default function UkuranClient({ role }) {
         </div>
       </Modal>
 
-      {role === 'ADMIN' && (
+      {['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI'].includes(role) && (
         <SizesModal open={sizeModal} onClose={() => setSizeModal(false)} sizes={sizes} usage={usage}
           onSaved={(s) => { setSizes(s); setSizeModal(false); setMsg({ ok: true, text: 'Daftar jenis ukuran diperbarui.' }); }} />
       )}
@@ -337,7 +337,7 @@ export default function UkuranClient({ role }) {
   );
 }
 
-// Admin: kelola daftar jenis ukuran (tambah, hapus, ubah urutan) tanpa menyentuh kode.
+// Admin/Koperasi: kelola daftar jenis ukuran (tambah, hapus, ubah urutan) tanpa menyentuh kode.
 function SizesModal({ open, onClose, sizes, usage, onSaved }) {
   const [draft, setDraft] = useState(sizes);
   const [text, setText] = useState('');

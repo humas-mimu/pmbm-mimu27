@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ClipboardList, Search, Settings, Share2, UserPlus, Users } from 'lucide-react';
+import { ClipboardList, Search, Settings, Share2, UserPlus, Users, Wallet, CircleDollarSign, Shirt } from 'lucide-react';
 import { db } from '@/lib/supabase';
 import { getUser } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/utils';
@@ -9,7 +9,7 @@ export const metadata = { title: 'Dashboard' };
 
 export default async function DashboardPage() {
   const user = await getUser();
-  const { data } = await db().from('registrants')
+  const { data } = user.role === 'KEUANGAN' ? { data: [] } : await db().from('registrants')
     .select('id,registration_id,registration_type,program_kelas,status,nama_siswa,created_at,is_akta_kelahiran,is_ktp_ortu,is_kk')
     .order('created_at', { ascending: false }).range(0, 4999);
   const rows = data || [];
@@ -22,12 +22,28 @@ export default async function DashboardPage() {
     ['Non-Tahfidz', act.filter((r) => r.program_kelas === 'NON-TAHFIDZ').length, 'text-slate-700'],
     ['Berkas Belum Dicek', act.filter((r) => !r.is_akta_kelahiran && !r.is_ktp_ortu && !r.is_kk).length, 'text-amber-700'],
   ];
-  const actions = [
+  const isFinance = user.role === 'KEUANGAN';
+  const isKoperasi = user.role === 'KOPERASI';
+  const isAdminLike = ['ADMIN', 'PENANGGUNG_JAWAB'].includes(user.role);
+  const actions = isFinance ? [
+    ['/dashboard/pelunasan', Wallet, 'Pelunasan', 'Lihat tagihan dan riwayat pembayaran (hanya lihat)'],
+    ['/dashboard/rekap', ClipboardList, 'Rekap Data', 'Lihat data siswa dan cetak bukti pendaftaran'],
+    ['/daftar', UserPlus, 'Formulir Pendaftaran', 'Akses formulir tersedia, tetapi input dibatasi untuk akun ini'],
+  ] : isKoperasi ? [
+    ['/daftar', UserPlus, 'Formulir Pendaftaran', 'Akses formulir tersedia, tetapi input dibatasi untuk akun ini'],
+    ['/dashboard/rekap', ClipboardList, 'Rekap Data', 'Lihat dan kelola data tanpa arsip atau hapus'],
+    ['/dashboard/pelunasan', Wallet, 'Pelunasan', 'Lihat tagihan, preview, cetak, dan catat pembayaran'],
+    ['/dashboard/price', CircleDollarSign, 'Price', 'Atur harga seragam dan perlengkapan sekolah'],
+    ['/dashboard/ukuran-seragam', Shirt, 'Ukuran Seragam', 'Atur jenis ukuran dan ukuran seragam siswa'],
+    ['/cek-pendaftaran', Search, 'Cek Pendaftaran', 'Lihat data pendaftar dengan NIK Siswa'],
+  ] : [
     ['/daftar', UserPlus, 'Input Pendaftaran Offline', 'Salin formulir tulis tangan wali murid'],
+    ['/dashboard/pelunasan', Wallet, 'Pelunasan', 'Lihat tagihan, preview, cetak, dan catat pembayaran'],
     ['/dashboard/rekap', ClipboardList, 'Rekap Data', 'Cari, verifikasi berkas, edit, cetak, export'],
     ['/cek-pendaftaran', Search, 'Cek Pendaftaran', 'Lihat data pendaftar dengan NIK Siswa'],
-    ...(user.role === 'ADMIN' ? [
-      ['/dashboard/guru', Users, 'Akun Guru', 'Tambah, reset password, nonaktifkan akun'],
+    ...(isAdminLike ? [
+      ['/dashboard/price', CircleDollarSign, 'Price', 'Atur harga seragam dan perlengkapan sekolah'],
+      ...(user.role === 'ADMIN' ? [['/dashboard/guru', Users, 'Akun Petugas', 'Tambah dan kelola akun petugas']] : []),
       ['/dashboard/sosmed', Share2, 'Konten Sosmed', 'Instagram, TikTok, YouTube di Beranda'],
       ['/dashboard/settings', Settings, 'Settings', 'Logo, alamat, grup WhatsApp, nomor panitia'],
     ] : []),
@@ -38,11 +54,11 @@ export default async function DashboardPage() {
         <h1 className="font-heading text-2xl font-extrabold sm:text-3xl">Selamat datang, {user.name}</h1>
         <p className="text-sm text-slate-600">Ringkasan pendaftaran PMBM saat ini.</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-4">
+      {!isFinance && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-4">
         {stats.map(([l, v, c]) => (
           <div key={l} className="pcard !p-4 sm:!p-5"><div className="text-xs font-semibold text-slate-500">{l}</div><div className={`font-heading text-3xl font-extrabold ${c}`}>{v}</div></div>
         ))}
-      </div>
+      </div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         {actions.map(([href, Icon, t, d]) => (
           <Link key={href} href={href} className="pcard group !p-5 transition hover:border-emerald-400 hover:shadow-md">
@@ -52,7 +68,7 @@ export default async function DashboardPage() {
           </Link>
         ))}
       </div>
-      <section className="pcard !p-0 overflow-hidden">
+      {!isFinance && <section className="pcard !p-0 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <h2 className="font-heading text-lg font-bold">Pendaftar Terbaru</h2>
           <Link href="/dashboard/rekap" className="text-sm font-semibold text-emerald-700 hover:underline">Lihat semua →</Link>
@@ -75,7 +91,7 @@ export default async function DashboardPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

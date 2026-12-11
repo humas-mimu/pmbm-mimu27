@@ -27,13 +27,13 @@ async function resolveShort(url) {
 }
 
 export async function GET() {
-  const auth = await requireUser(['ADMIN']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB']);
   if (auth.error) return err(auth.error, auth.status);
   return NextResponse.json({ items: await loadList(), max: MAX_SOCIAL });
 }
 
 export async function POST(req) {
-  const auth = await requireUser(['ADMIN']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB']);
   if (auth.error) return err(auth.error, auth.status);
   const b = await req.json().catch(() => ({}));
 

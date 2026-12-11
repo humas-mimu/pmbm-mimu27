@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import RegistrationForm from '@/components/RegistrationForm';
 import { db } from '@/lib/supabase';
 import { getUser } from '@/lib/auth';
@@ -7,8 +7,12 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Edit Data Pendaftar' };
 
 export default async function EditPage({ params }) {
-  const [user, settings] = await Promise.all([getUser(), getSettings()]);
-  const { data } = await db().from('registrants').select('*').eq('id', params.id).maybeSingle();
+  const user = await getUser();
+  if (!user || !['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI'].includes(user.role)) redirect('/dashboard/rekap');
+  const [settings, { data }] = await Promise.all([
+    getSettings(),
+    db().from('registrants').select('*').eq('id', params.id).maybeSingle(),
+  ]);
   if (!data) notFound();
   return (
     <div>

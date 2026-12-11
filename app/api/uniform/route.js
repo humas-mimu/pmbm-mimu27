@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Daftar pendaftar AKTIF + ukuran seragam + daftar jenis ukuran. Admin & Guru.
 export async function GET() {
-  const auth = await requireUser(['ADMIN', 'GURU']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI']);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const [settings, { data, error }] = await Promise.all([
@@ -31,7 +31,7 @@ export async function GET() {
 
 // Simpan SEKALIAN banyak baris: { items: [{ id, ukuran_baju, ukuran_bawahan, ukuran_lain }] } — satu transaksi, semua atau tidak sama sekali.
 export async function PUT(req) {
-  const auth = await requireUser(['ADMIN', 'GURU']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI']);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const b = await req.json().catch(() => ({}));

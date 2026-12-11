@@ -20,6 +20,8 @@ export default function RekapClient({ role }) {
   const [delRow, setDelRow] = useState(null);       // data yang akan dihapus permanen (khusus Admin)
   const [reason, setReason] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const readOnly = role === 'KEUANGAN';
+  const canArchive = ['ADMIN', 'PENANGGUNG_JAWAB', 'GURU'].includes(role);
 
   const load = useCallback(async () => {
     try {
@@ -109,7 +111,7 @@ export default function RekapClient({ role }) {
           <select className={sel} value={prog} onChange={(e) => setProg(e.target.value)}>
             <option value="ALL">Semua Program</option><option value="TAHFIDZ">Tahfidz</option><option value="NON-TAHFIDZ">Non-Tahfidz</option>
           </select>
-          {(role === 'ADMIN' || role === 'GURU') && (
+          {!readOnly && (
             <>
               <button onClick={() => exportData('csv')} title="Hanya pendaftar aktif" className="btn-ghost !py-2"><FileText size={15} />Export CSV</button>
               <button onClick={() => exportData('xlsx')} title="Hanya pendaftar aktif" className="btn-primary !py-2"><FileSpreadsheet size={15} />Export Excel</button>
@@ -128,7 +130,7 @@ export default function RekapClient({ role }) {
         <table className="min-w-full">
           <thead>
             <tr>
-              {['ID', 'Jalur', 'Program', 'Nama Siswa', 'NIK Siswa', 'TTL', 'JK', 'Agama', 'Asal Sekolah', 'Alamat', 'Ayah / NIK', 'Ibu / NIK', 'Wali', 'No. HP', 'Akta', 'KTP Ortu', 'KK', 'Waktu Daftar', 'Gelombang', 'Aksi'].map((h) => <th key={h} className="th">{h}</th>)}
+              {['ID', 'Aksi', 'Jalur', 'Program', 'Nama Siswa', 'NIK Siswa', 'TTL', 'JK', 'Agama', 'Asal Sekolah', 'Alamat', 'Ayah / NIK', 'Ibu / NIK', 'Wali', 'No. HP', 'Akta', 'KTP Ortu', 'KK', 'Waktu Daftar', 'Gelombang'].map((h) => <th key={h} className="th">{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -138,6 +140,19 @@ export default function RekapClient({ role }) {
               return (
                 <tr key={r.id} className="hover:bg-slate-50">
                   <td className="td font-bold">{r.registration_id}</td>
+                  <td className="td">
+                    <div className="flex gap-1.5">
+                      {cnt > 0
+                        ? <Link href={`/dashboard/cetak/${r.id}`} className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Cetak Bukti Pendaftaran"><Printer size={13} />Cetak</Link>
+                        : <button disabled className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Centang minimal 1 persyaratan berkas untuk mencetak Bukti Pendaftaran."><Printer size={13} />Cetak</button>}
+                      {!readOnly && <Link href={`/dashboard/edit/${r.id}`} className="btn-ghost !px-2.5 !py-1.5 !text-xs"><Pencil size={13} />Edit</Link>}
+                      {!readOnly && canArchive && (r.status === 'ACTIVE'
+                        ? <button onClick={() => { setCancelRow(r); setReason(''); }} className="btn-ghost !px-2.5 !py-1.5 !text-xs !text-red-600"><Archive size={13} />Cancel</button>
+                        : <button onClick={() => patch(r.id, { action: 'restore' })} disabled={busyId === r.id} className="btn-ghost !px-2.5 !py-1.5 !text-xs"><RotateCcw size={13} />Pulihkan</button>)}
+                      {['ADMIN', 'PENANGGUNG_JAWAB'].includes(role) && <button onClick={() => setDelRow(r)} disabled={busyId === r.id} title="Hapus permanen (Admin / Penanggung Jawab)" aria-label="Hapus permanen" className="btn-ghost !px-2.5 !py-1.5 !text-xs !text-red-600 hover:!bg-red-50"><Trash2 size={14} /></button>}
+                    </div>
+                    {cnt === 0 && <div className="mt-1 max-w-[230px] whitespace-normal text-[10px] text-amber-700">Centang minimal 1 persyaratan berkas untuk mencetak Bukti Pendaftaran.</div>}
+                  </td>
                   <td className="td"><Badge color={r.registration_type === 'ONLINE' ? 'blue' : 'violet'}>{r.registration_type}</Badge></td>
                   <td className="td"><Badge color={r.program_kelas === 'TAHFIDZ' ? 'green' : 'slate'}>{r.program_kelas}</Badge></td>
                   <td className="td font-semibold">{r.nama_siswa}</td>
@@ -153,27 +168,11 @@ export default function RekapClient({ role }) {
                   <td className="td">{r.no_hp_wali}</td>
                   {[['is_akta_kelahiran'], ['is_ktp_ortu'], ['is_kk']].map(([k]) => (
                     <td key={k} className="td text-center">
-                      <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={r[k]} disabled={busyId === r.id} onChange={() => toggle(r, k)} aria-label={k} />
+                      <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={r[k]} disabled={readOnly || busyId === r.id} onChange={() => toggle(r, k)} aria-label={k} />
                     </td>
                   ))}
                   <td className="td">{fmtDateTime(r.created_at)}</td>
                   <td className="td whitespace-nowrap font-semibold">{r.gelombang || <span className="font-normal text-slate-400">-</span>}</td>
-                  <td className="td">
-                    <div className="flex gap-1.5">
-                      {cnt > 0
-                        ? <Link href={`/dashboard/cetak/${r.id}`} className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Cetak Bukti Pendaftaran"><Printer size={13} />Cetak</Link>
-                        : <button disabled className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Centang minimal 1 persyaratan berkas untuk mencetak Bukti Pendaftaran."><Printer size={13} />Cetak</button>}
-                      <Link href={`/dashboard/edit/${r.id}`} className="btn-ghost !px-2.5 !py-1.5 !text-xs"><Pencil size={13} />Edit</Link>
-                      {r.status === 'ACTIVE'
-                        ? <button onClick={() => { setCancelRow(r); setReason(''); }} className="btn-ghost !px-2.5 !py-1.5 !text-xs !text-red-600"><Archive size={13} />Cancel</button>
-                        : <button onClick={() => patch(r.id, { action: 'restore' })} disabled={busyId === r.id} className="btn-ghost !px-2.5 !py-1.5 !text-xs"><RotateCcw size={13} />Pulihkan</button>}
-                      {role === 'ADMIN' && (
-                        <button onClick={() => setDelRow(r)} disabled={busyId === r.id} title="Hapus permanen (khusus Admin)" aria-label="Hapus permanen"
-                          className="btn-ghost !px-2.5 !py-1.5 !text-xs !text-red-600 hover:!bg-red-50"><Trash2 size={14} /></button>
-                      )}
-                    </div>
-                    {cnt === 0 && <div className="mt-1 max-w-[230px] whitespace-normal text-[10px] text-amber-700">Centang minimal 1 persyaratan berkas untuk mencetak Bukti Pendaftaran.</div>}
-                  </td>
                 </tr>
               );
             })}

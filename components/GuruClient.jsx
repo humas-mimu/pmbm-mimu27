@@ -59,7 +59,7 @@ export default function GuruClient() {
     const snap = { ...form };
     if (await call('/api/users', 'POST', snap)) {
       setAdd(false); setForm({ name: '', username: '', password: '', role: 'GURU' });
-      setReveal({ name: snap.name, username: snap.username.trim().toLowerCase(), password: snap.password });
+      setReveal({ name: snap.name, username: snap.username.trim().toLowerCase(), password: snap.password, role: snap.role });
     }
   }
   async function doReset(e) {
@@ -67,7 +67,7 @@ export default function GuruClient() {
     const target = reset; const newPw = pw;
     if (await call(`/api/users/${target.id}`, 'PATCH', { password: newPw })) {
       setReset(null); setPw('');
-      setReveal({ name: target.name, username: target.username, password: newPw });
+      setReveal({ name: target.name, username: target.username, password: newPw, role: target.role });
     }
   }
   async function saveEdit(e) {
@@ -86,12 +86,12 @@ export default function GuruClient() {
   return (
     <div className="w-full space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl font-extrabold">Manajemen Akun Guru / Panitia</h1>
+        <h1 className="font-heading text-2xl font-extrabold">Manajemen Akun Petugas</h1>
         <button className="pbtn-primary" onClick={() => { setAdd(true); setErr(''); setForm({ name: '', username: '', password: genPassword(), role: 'GURU' }); }}><Plus size={16} />Tambah Akun</button>
       </div>
       <div className="flex gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
         <Info size={18} className="mt-0.5 shrink-0" />
-        <p>Password disimpan <b>terenkripsi satu arah</b>, sehingga password yang sedang berlaku <b>tidak dapat dilihat kembali</b> oleh siapa pun, termasuk Admin. Ini mengamankan akun bila database bocor. Jika guru lupa, tekan <b>Reset Password</b>: password baru langsung ditampilkan dan bisa disalin untuk diberikan ke guru.</p>
+        <p>Password disimpan <b>terenkripsi satu arah</b>, sehingga password yang sedang berlaku <b>tidak dapat dilihat kembali</b> oleh siapa pun, termasuk Admin. Jika petugas lupa, tekan <b>Reset Password</b>: password baru langsung ditampilkan dan bisa disalin untuk diberikan kepada pemilik akun. Akun <b>KOPERASI</b> dan <b>KEUANGAN</b> tidak diwajibkan reset password saat login pertama kali. Role <b>PENANGGUNG JAWAB</b> memiliki hak seperti Admin kecuali menu Akun Petugas, dan tetap mengikuti kewajiban ganti password awal seperti Admin.</p>
       </div>
       {err && !add && !reset && !editU && <p className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">{err}</p>}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
@@ -102,7 +102,7 @@ export default function GuruClient() {
               <tr key={u.id}>
                 <td className="td !text-sm font-semibold">{u.name}{u.id === me && <span className="text-slate-400"> (Anda)</span>}</td>
                 <td className="td !text-sm">{u.username}</td>
-                <td className="td"><Badge color={u.role === 'ADMIN' ? 'violet' : 'blue'}>{u.role}</Badge></td>
+                <td className="td"><Badge color={{ ADMIN: 'violet', PENANGGUNG_JAWAB: 'violet', GURU: 'blue', KOPERASI: 'amber', KEUANGAN: 'green' }[u.role] || 'slate'}>{u.role === 'PENANGGUNG_JAWAB' ? 'PENANGGUNG JAWAB' : u.role}</Badge></td>
                 <td className="td"><Badge color={u.is_active ? 'green' : 'red'}>{u.is_active ? 'AKTIF' : 'NONAKTIF'}</Badge></td>
                 <td className="td">
                   <div className="flex gap-1.5">
@@ -127,7 +127,7 @@ export default function GuruClient() {
           <Field label="Username" required hint="Huruf kecil/angka, 3–30 karakter"><input className="pinput" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required /></Field>
           <Field label="Password" required hint="Minimal 8 karakter. Bisa dibuat acak, lalu disalin setelah akun dibuat."><PasswordInput value={form.password} onChange={(v) => setForm({ ...form, password: v })} /></Field>
           <Field label="Role">
-            <select className="pinput" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="GURU">GURU</option><option value="ADMIN">ADMIN</option></select>
+            <select className="pinput" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="GURU">GURU</option><option value="ADMIN">ADMIN</option><option value="KOPERASI">KOPERASI</option><option value="KEUANGAN">KEUANGAN</option><option value="PENANGGUNG_JAWAB">PENANGGUNG JAWAB</option></select>
           </Field>
           {err && <p className="text-sm font-medium text-red-600">{err}</p>}
           <button className="pbtn-primary w-full">Simpan</button>
@@ -140,7 +140,7 @@ export default function GuruClient() {
             <Field label="Nama" required><input className="pinput" value={editU.name} onChange={(e) => setEditU({ ...editU, name: e.target.value })} required autoFocus /></Field>
             <Field label="Username" required hint="Huruf kecil/angka, 3–30 karakter. Bila diganti, gunakan username baru ini untuk login."><input className="pinput" value={editU.username} onChange={(e) => setEditU({ ...editU, username: e.target.value })} required /></Field>
             <Field label="Role" hint={editU.isMe ? 'Role akun Anda sendiri tidak dapat diturunkan.' : 'Berlaku pada permintaan berikutnya dari akun tersebut.'}>
-              <select className="pinput" value={editU.role} disabled={editU.isMe} onChange={(e) => setEditU({ ...editU, role: e.target.value })}><option value="GURU">GURU</option><option value="ADMIN">ADMIN</option></select>
+              <select className="pinput" value={editU.role} disabled={editU.isMe} onChange={(e) => setEditU({ ...editU, role: e.target.value })}><option value="GURU">GURU</option><option value="ADMIN">ADMIN</option><option value="KOPERASI">KOPERASI</option><option value="KEUANGAN">KEUANGAN</option><option value="PENANGGUNG_JAWAB">PENANGGUNG JAWAB</option></select>
             </Field>
             {err && <p className="text-sm font-medium text-red-600">{err}</p>}
             <button className="pbtn-primary w-full">Simpan Perubahan</button>
@@ -150,7 +150,7 @@ export default function GuruClient() {
 
       <Modal open={!!reset} onClose={() => setReset(null)} title={`Reset Password: ${reset?.name || ''}`}>
         <form onSubmit={doReset} className="space-y-3">
-          <Field label="Password Baru" required hint="Minimal 8 karakter. Password lama tidak berlaku lagi. Guru akan diminta membuat password baru saat login berikutnya.">
+          <Field label="Password Baru" required hint="Minimal 8 karakter. Password lama tidak berlaku lagi. Akun baru ADMIN/GURU/PENANGGUNG JAWAB wajib mengganti password saat login pertama; KOPERASI/KEUANGAN tidak diwajibkan.">
             <PasswordInput value={pw} onChange={setPw} />
           </Field>
           {err && <p className="text-sm font-medium text-red-600">{err}</p>}
@@ -162,7 +162,7 @@ export default function GuruClient() {
         {reveal && (
           <div className="space-y-4">
             <p className="text-sm text-slate-600">Berikan data ini kepada <b>{reveal.name}</b>. Password <b>hanya ditampilkan sekarang</b> dan tidak bisa dilihat lagi setelah jendela ini ditutup.</p>
-            <p className="rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900">Ini password <b>sementara</b>: pemilik akun akan diminta membuat password baru saat login berikutnya.</p>
+            <p className="rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900">{['KOPERASI', 'KEUANGAN'].includes(reveal.role) ? `Role ${reveal.role} tidak diwajibkan mengganti password saat login pertama.` : `Role ${reveal.role === 'PENANGGUNG_JAWAB' ? 'PENANGGUNG JAWAB' : (reveal.role || 'GURU')} tetap mengikuti ketentuan password awal dan wajib mengganti password saat login pertama.`}</p>
             <dl className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
               <div><dt className="text-[11px] font-bold uppercase text-emerald-800">Username</dt><dd className="font-mono text-lg font-bold">{reveal.username}</dd></div>
               <div><dt className="text-[11px] font-bold uppercase text-emerald-800">Password</dt><dd className="break-all font-mono text-lg font-bold">{reveal.password}</dd></div>

@@ -9,9 +9,12 @@ export const dynamic = 'force-dynamic';
 const bool = (v) => !!v;
 
 export async function PATCH(req, { params }) {
-  const auth = await requireUser(['ADMIN', 'GURU']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI']);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const b = await req.json().catch(() => ({}));
+  if (auth.user.role === 'KOPERASI' && ['cancel', 'restore'].includes(b.action)) {
+    return NextResponse.json({ error: 'Akun KOPERASI tidak memiliki izin untuk mengarsipkan atau memulihkan data pendaftar.' }, { status: 403 });
+  }
   const now = new Date().toISOString();
   let patch;
 
@@ -74,11 +77,11 @@ export async function PATCH(req, { params }) {
   return NextResponse.json({ registrant: saved });
 }
 
-// Hapus PERMANEN — KHUSUS ADMIN (untuk data spam / bekas percobaan). Guru hanya bisa mengarsipkan (PATCH action 'cancel').
+// Hapus PERMANEN — ADMIN dan PENANGGUNG JAWAB (untuk data spam / bekas percobaan). Guru hanya bisa mengarsipkan (PATCH action 'cancel').
 export async function DELETE(_req, { params }) {
-  const auth = await requireUser(['ADMIN']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB']);
   if (auth.error) {
-    const msg = auth.status === 403 ? 'Hanya Admin yang dapat menghapus data. Gunakan Arsip untuk menyingkirkan data.' : auth.error;
+    const msg = auth.status === 403 ? 'Hanya Admin dan Penanggung Jawab yang dapat menghapus data. Gunakan Arsip untuk menyingkirkan data.' : auth.error;
     return NextResponse.json({ error: msg }, { status: auth.status });
   }
   if (!/^[0-9a-f-]{36}$/i.test(params.id)) return NextResponse.json({ error: 'ID data tidak valid.' }, { status: 400 });

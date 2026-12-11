@@ -6,11 +6,11 @@ import { cleanSizes } from '@/lib/uniform';
 import { SETTINGS_TAG } from '@/lib/settings';
 export const dynamic = 'force-dynamic';
 
-// Ubah daftar jenis ukuran seragam — KHUSUS ADMIN. Data siswa yang sudah memakai ukuran lama tidak ikut berubah.
+// Ubah daftar jenis ukuran seragam — ADMIN, PENANGGUNG JAWAB, dan KOPERASI. Data siswa yang sudah memakai ukuran lama tidak ikut berubah.
 export async function PUT(req) {
-  const auth = await requireUser(['ADMIN']);
+  const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'KOPERASI']);
   if (auth.error) {
-    const msg = auth.status === 403 ? 'Hanya Admin yang dapat mengubah jenis ukuran.' : auth.error;
+    const msg = auth.status === 403 ? 'Hanya Admin, Penanggung Jawab, dan Koperasi yang dapat mengubah jenis ukuran.' : auth.error;
     return NextResponse.json({ error: msg }, { status: auth.status });
   }
   const b = await req.json().catch(() => ({}));

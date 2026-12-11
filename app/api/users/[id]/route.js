@@ -19,7 +19,7 @@ export async function PATCH(req, { params }) {
     if (!/^[a-z0-9._-]{3,30}$/.test(username)) return NextResponse.json({ error: 'Username 3–30 karakter (huruf kecil, angka, titik, strip).' }, { status: 422 });
     patch.username = username;
   }
-  if (b.role === 'ADMIN' || b.role === 'GURU') patch.role = b.role;
+  if (['ADMIN', 'GURU', 'KOPERASI', 'KEUANGAN', 'PENANGGUNG_JAWAB'].includes(b.role)) patch.role = b.role;
   if (typeof b.is_active === 'boolean') patch.is_active = b.is_active;
   if (b.password !== undefined) {
     if (String(b.password).length < 8) return NextResponse.json({ error: 'Password minimal 8 karakter.' }, { status: 422 });
@@ -49,9 +49,12 @@ export async function PATCH(req, { params }) {
       if (changed && cur.token_version !== undefined) { nextVer = (cur.token_version ?? 0) + 1; patch.token_version = nextVer; }
       // Wajib ganti password setelah reset: Guru = selalu; Admin = hanya bila belum pernah (tanda lama dibiarkan);
       // reset password SENDIRI tidak mewajibkan apa pun.
+      const nextRole = patch.role ?? cur.role;
+      if (patch.role !== undefined && ['KOPERASI', 'KEUANGAN'].includes(nextRole)) patch.must_change_password = false;
       if (patch.password_hash !== undefined) {
         if (params.id === auth.user.id) patch.must_change_password = false;
-        else if ((patch.role ?? cur.role) === 'GURU') patch.must_change_password = true;
+        else if (nextRole === 'GURU') patch.must_change_password = true;
+        else if (['KOPERASI', 'KEUANGAN'].includes(nextRole)) patch.must_change_password = false;
       }
     }
   }

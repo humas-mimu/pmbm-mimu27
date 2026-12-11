@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/supabase';
-import { getUser } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth';
 import { cleanRegistrant } from '@/lib/validate';
 import { currentYear2, publicRegistrant } from '@/lib/utils';
 import { generateRegistrationId } from '@/lib/regid';
@@ -32,7 +32,13 @@ export async function POST(req) {
   }
 
   // Jalur ditentukan SERVER dari sesi login — bukan dari kiriman browser.
-  const user = await getUser();
+  const user = await getSessionUser();
+  if (user?.must_change_password) {
+    return NextResponse.json({ error: 'Silakan selesaikan penggantian password sebelum menggunakan formulir.', code: 'PASSWORD_CHANGE_REQUIRED' }, { status: 403 });
+  }
+  if (user && ['KOPERASI', 'KEUANGAN'].includes(user.role)) {
+    return NextResponse.json({ error: 'Akun Anda dibatasi dan tidak memiliki izin untuk menginput formulir pendaftaran.', code: 'ROLE_REGISTRATION_BLOCKED' }, { status: 403 });
+  }
   const type = user ? 'OFFLINE' : 'ONLINE';
   // Petugas yang login wajib mengonfirmasi secara sadar bahwa ini input OFFLINE.
   if (user && body.offline_confirmed !== true) {

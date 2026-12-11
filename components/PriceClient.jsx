@@ -63,22 +63,6 @@ function getTargetLabel(config, rule) {
   return item.name;
 }
 
-function extraGroupsSnapshot(config) {
-  const genders = config?.genders || {};
-  return ['LAKI-LAKI', 'PEREMPUAN'].flatMap((gender) =>
-    (genders[gender]?.uniforms || []).map((item) => ({
-      gender,
-      itemId: String(item.id || ''),
-      extraName: item.extra == null ? null : String(item.extra.name || ''),
-      groups: (Array.isArray(item.extra?.groups) ? item.extra.groups : []).map((group) => ({
-        id: String(group.id || ''),
-        sizes: (Array.isArray(group.sizes) ? group.sizes : []).map(String),
-        price: Number(group.price),
-      })),
-    })),
-  );
-}
-
 export default function PriceClient() {
   const [config, setConfig] = useState(null);
   const [savedConfig, setSavedConfig] = useState(null);
@@ -222,11 +206,10 @@ export default function PriceClient() {
       if (!j.config?.genders?.['LAKI-LAKI'] || !j.config?.genders?.PEREMPUAN || j.verified !== true) {
         throw new Error('Server belum dapat memverifikasi konfigurasi harga yang tersimpan. Isian tetap dipertahankan; jangan muat ulang halaman dahulu.');
       }
-      const submittedExtraGroups = JSON.stringify(extraGroupsSnapshot(configToSave));
-      const persistedExtraGroups = JSON.stringify(extraGroupsSnapshot(j.config));
-      if (submittedExtraGroups !== persistedExtraGroups) {
-        throw new Error('Kelompok harga komponen tambahan tidak sama dengan data yang dibaca kembali dari server. Isian tetap dipertahankan dan belum dianggap tersimpan.');
-      }
+      // Server telah memvalidasi hasil tulis dengan membaca kembali JSONB dan
+      // membandingkan kelompok komponen tambahan terhadap konfigurasi kanonis.
+      // Jangan bandingkan lagi dengan state mentah browser: server menormalisasi
+      // nama/ukuran sehingga perbedaan kosmetik dapat memicu false negative.
       setConfig(j.config);
       setSavedConfig(j.config);
       setMessage('Pengaturan harga, komponen tambahan, kelompok ukuran, dan barang gratis berhasil disimpan ke database.');

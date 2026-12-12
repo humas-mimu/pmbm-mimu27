@@ -85,10 +85,18 @@ export default function SettlementSheet({ row, settings = {} }) {
               return <tr key={item.id || i}>
                 <td className={`${borderCell} text-center font-bold`}>{i + 1}.</td>
                 <td className={`${borderCell} font-bold uppercase`}>{item.name}</td>
-                <td className={`${borderCell} text-left text-[8px] font-semibold normal-case text-slate-700`}>
+                <td className="border border-emerald-900/50 p-0 align-middle text-left text-[8px] font-semibold normal-case text-slate-700">
                   {components.length > 0
-                    ? <div className="space-y-0.5">{components.map((part, partIndex) => <div key={`${part.label}-${partIndex}`}>{part.label}{part.size_label ? ` (${part.size_label})` : ''}: {fmtItemPrice(part.price)}</div>)}</div>
-                    : (item.size_label || '-')}
+                    ? <table className="w-full table-fixed border-collapse">
+                      <colgroup><col style={{ width: '58%' }} /><col style={{ width: '42%' }} /></colgroup>
+                      <tbody>
+                        {components.map((part, partIndex) => <tr key={`${part.label}-${partIndex}`}>
+                          <td className={`px-2 py-1 text-left ${partIndex > 0 ? 'border-t border-emerald-900/50' : ''}`}>{part.label}{part.size_label ? ` (${part.size_label})` : ''}</td>
+                          <td className={`border-l border-emerald-900/50 px-2 py-1 text-left ${partIndex > 0 ? 'border-t' : ''}`}>{fmtItemPrice(part.price)}</td>
+                        </tr>)}
+                      </tbody>
+                    </table>
+                    : <div className="px-2 py-1.5">{item.size_label || '-'}</div>}
                 </td>
                 <td className={`${borderCell} text-center font-bold`}>{fmtItemPrice(item.price)}</td>
               </tr>;

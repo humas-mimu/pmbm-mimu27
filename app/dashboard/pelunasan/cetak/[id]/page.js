@@ -59,7 +59,7 @@ export default async function PelunasanPrintPage({ params }) {
     ...registrant,
     jenis_kelamin: bill?.jenis_kelamin || registrant.jenis_kelamin,
     invoice,
-    paid_total: (transactions || []).reduce((sum, t) => sum + Number(t.amount || 0), 0),
+    paid_total: (transactions || []).reduce((sum, t) => sum + (t.voided_at ? 0 : Number(t.amount || 0)), 0),
     transactions: transactions || [],
   };
   const title = `Daftar Harga Perlengkapan - ${clean(registrant.nama_siswa)} - ${registrant.registration_id}`;

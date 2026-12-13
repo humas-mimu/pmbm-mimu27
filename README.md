@@ -15,6 +15,7 @@ Website Penerimaan Murid Baru Madrasah (Next.js + Supabase). Bisa di-hosting **g
 > Jalankan juga `supabase/migrations/007_rate_limit.sql` (pembatas percobaan terdistribusi). Tanpa migrasi ini situs tetap jalan, tetapi pembatas hanya berlaku per-instance (di log muncul peringatan `[ratelimit]`).
 > Jalankan juga `supabase/migrations/008_must_change_password.sql` (wajib ganti password saat login pertama). Tanpa migrasi ini situs tetap jalan, tetapi tidak ada paksaan ganti password. Migrasi ini juga menandai akun `admin` yang masih memakai password bawaan.
 > Jalankan juga `supabase/migrations/014_bansos.sql` (persyaratan **Bansos** + daftar jenis bansos yang bisa diubah Admin / Penanggung Jawab). Tanpa migrasi ini situs tetap jalan, tetapi data Bansos tidak bisa disimpan (muncul petunjuk menjalankan migrasi).
+> Jalankan juga `supabase/migrations/015_payment_void.sql` (koreksi pembayaran di menu Pelunasan: **pembatalan transaksi** dengan alasan, konfirmasi sebelum simpan, nominal = sisa tagihan otomatis tercatat **LUNAS**). **Wajib** dijalankan: tanpa migrasi ini pencatatan pembayaran gagal karena fungsi database berubah.
 
 ## A. Siapkan database (Supabase, gratis)
 1. Daftar di https://supabase.com → **New project** (catat password database, pilih region Singapore).

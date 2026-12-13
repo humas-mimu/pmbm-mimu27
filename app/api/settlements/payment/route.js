@@ -14,6 +14,11 @@ export async function POST(req) {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !['BAYAR', 'LUNAS'].includes(paymentType)) {
     return NextResponse.json({ error: 'Data pembayaran tidak valid.' }, { status: 400 });
   }
+  // Sisa tagihan yang dilihat petugas di layar (opsional). Bila di database sudah berbeda, pencatatan ditolak.
+  const expectedRemaining = body.expected_remaining == null ? null : Number(body.expected_remaining);
+  if (expectedRemaining !== null && (!Number.isSafeInteger(expectedRemaining) || expectedRemaining < 0)) {
+    return NextResponse.json({ error: 'Data pembayaran tidak valid.' }, { status: 400 });
+  }
   const amount = paymentType === 'BAYAR' ? Number(body.amount) : null;
   if (paymentType === 'BAYAR' && (!Number.isSafeInteger(amount) || amount <= 0)) {
     return NextResponse.json({ error: 'Masukkan nominal pembayaran yang valid.' }, { status: 422 });
@@ -55,13 +60,14 @@ export async function POST(req) {
     p_received_by_user_id: auth.user.id,
     p_received_by_name: auth.user.name,
     p_snapshot: snapshot,
+    p_expected_remaining: expectedRemaining,
   });
   if (error) {
     const msg = error.message || '';
     if (/melebihi sisa/i.test(msg)) return NextResponse.json({ error: msg }, { status: 422 });
-    if (/sudah lunas|tidak aktif|belum diatur|tidak valid|lebih dari/i.test(msg)) return NextResponse.json({ error: msg }, { status: 422 });
+    if (/sudah lunas|sudah berubah|tidak aktif|belum diatur|tidak valid|lebih dari/i.test(msg)) return NextResponse.json({ error: msg }, { status: 422 });
     console.error('POST /api/settlements/payment:', error);
-    const hint = /record_pmbm_payment|function|schema cache/i.test(msg) ? ' Pastikan migrasi 010_price_and_payments.sql sudah dijalankan.' : '';
+    const hint = /record_pmbm_payment|function|schema cache/i.test(msg) ? ' Pastikan migrasi 010_price_and_payments.sql dan 015_payment_void.sql sudah dijalankan.' : '';
     return NextResponse.json({ error: `Gagal mencatat pembayaran.${hint}` }, { status: 500 });
   }
   return NextResponse.json({ ok: true, payment: data });

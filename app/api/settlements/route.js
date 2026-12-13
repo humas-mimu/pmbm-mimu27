@@ -70,7 +70,8 @@ export async function GET() {
       errors: [],
     } : calculateInvoice(r, config, sizes);
     const transactions = bill ? (transactionsByBill.get(bill.id) || []) : [];
-    const paidTotal = transactions.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    // Transaksi yang dibatalkan (voided_at terisi) tetap tampil di riwayat, tetapi tidak dihitung.
+    const paidTotal = transactions.reduce((sum, t) => sum + (t.voided_at ? 0 : Number(t.amount || 0)), 0);
     const remaining = invoice.grand_total == null ? null : Math.max(0, invoice.grand_total - paidTotal);
     return {
       ...r,

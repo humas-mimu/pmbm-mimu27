@@ -5,6 +5,7 @@ import { Archive, FileSpreadsheet, FileText, Loader2, Pencil, Printer, RotateCcw
 import { Badge, Modal } from './ui';
 import HScroll from './HScroll';
 import BansosModal from './BansosModal';
+import { saveReturnState, takeReturnState } from '@/lib/returnState';
 import { fmtDateShort, fmtDateTime } from '@/lib/utils';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { exportCsv, exportXlsx } from '@/lib/exportRekap';
@@ -35,6 +36,15 @@ export default function RekapClient({ role }) {
     } catch { setErr('Tidak dapat terhubung ke server.'); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  // Kembali dari halaman Cetak (tombol Tutup / Back): pulihkan pencarian & filter seperti sebelum klik Cetak.
+  useEffect(() => {
+    const s = takeReturnState('rekap');
+    if (!s) return;
+    if (['ACTIVE', 'CANCELLED'].includes(s.tab)) setTab(s.tab);
+    if (typeof s.q === 'string') setQ(s.q);
+    if (typeof s.jalur === 'string') setJalur(s.jalur);
+    if (typeof s.prog === 'string') setProg(s.prog);
+  }, []);
 
   const stats = useMemo(() => {
     const a = (rows || []).filter((r) => r.status === 'ACTIVE');
@@ -163,7 +173,7 @@ export default function RekapClient({ role }) {
                   <td className="td">
                     <div className="flex gap-1.5">
                       {cnt > 0
-                        ? <Link href={`/dashboard/cetak/${r.id}`} className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Cetak Bukti Pendaftaran"><Printer size={13} />Cetak</Link>
+                        ? <Link href={`/dashboard/cetak/${r.id}`} onClick={() => saveReturnState('rekap', { tab, q, jalur, prog })} className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Cetak Bukti Pendaftaran"><Printer size={13} />Cetak</Link>
                         : <button disabled className="btn-ghost !px-2.5 !py-1.5 !text-xs" title="Centang minimal 1 persyaratan berkas untuk mencetak Bukti Pendaftaran."><Printer size={13} />Cetak</button>}
                       {!readOnly && <Link href={`/dashboard/edit/${r.id}`} className="btn-ghost !px-2.5 !py-1.5 !text-xs"><Pencil size={13} />Edit</Link>}
                       {!readOnly && canArchive && (r.status === 'ACTIVE'

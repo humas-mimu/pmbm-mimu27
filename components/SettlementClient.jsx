@@ -6,6 +6,7 @@ import SettlementSheet from './SettlementSheet';
 import { Modal } from './ui';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { formatRupiah } from '@/lib/pricing';
+import { saveReturnState, takeReturnState } from '@/lib/returnState';
 
 function Status({ value }) {
   const map = {
@@ -46,6 +47,12 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
     } catch (e) { setError(e.message || 'Tidak dapat terhubung ke server.'); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  // Kembali dari halaman Cetak: pulihkan pencarian seperti sebelum klik Cetak.
+  useEffect(() => {
+    const s = takeReturnState('pelunasan');
+    if (s && typeof s.query === 'string') setQuery(s.query);
+  }, []);
+  const rememberSearch = () => saveReturnState('pelunasan', { query });
   // Preview memegang salinan baris; setelah data dimuat ulang (mis. selesai membatalkan transaksi) ikut diperbarui.
   useEffect(() => {
     setPreview((p) => (p ? (rows || []).find((x) => x.id === p.id) || p : p));
@@ -172,7 +179,7 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
               <td className="td">
                 <div className="flex items-center gap-1.5">
                   <button onClick={() => { setHistNote(''); setPreview(r); }} className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100" title="Preview rincian & riwayat pembayaran" aria-label="Preview"><Eye size={16} /></button>
-                  <Link href={`/dashboard/pelunasan/cetak/${r.id}`} target="_blank" className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100" title="Cetak A4" aria-label="Cetak"><Printer size={16} /></Link>
+                  <Link href={`/dashboard/pelunasan/cetak/${r.id}`} onClick={rememberSearch} className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100" title="Cetak A4" aria-label="Cetak"><Printer size={16} /></Link>
                   {canRecordPayment && <button onClick={() => openPay(r)} disabled={r.payment_status === 'LUNAS' || r.payment_status === 'HARGA_BELUM_LENGKAP'} className="rounded-lg bg-emerald-700 p-2 text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300" title="Catat pembayaran" aria-label="Bayar"><Wallet size={16} /></button>}
                 </div>
                 {r.payment_status === 'HARGA_BELUM_LENGKAP' && <p className="mt-1 max-w-[180px] text-[10px] text-red-600">Harga belum lengkap. Periksa menu Price dan ukuran siswa.</p>}
@@ -188,7 +195,7 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 bg-slate-900 px-4 py-3 text-white sm:px-5">
               <div><div className="font-heading font-bold">Preview Rincian Perlengkapan</div><div className="text-xs text-slate-300">{preview.nama_siswa} • {preview.registration_id}</div></div>
               <div className="flex items-center gap-2">
-                <Link href={`/dashboard/pelunasan/cetak/${preview.id}`} target="_blank" className="btn-primary !bg-emerald-600 !px-3 !py-2 !text-xs"><Printer size={14} />Cetak A4</Link>
+                <Link href={`/dashboard/pelunasan/cetak/${preview.id}`} onClick={rememberSearch} className="btn-primary !bg-emerald-600 !px-3 !py-2 !text-xs"><Printer size={14} />Cetak A4</Link>
                 <button onClick={() => setPreview(null)} className="rounded-lg bg-slate-700 p-2 hover:bg-slate-600" aria-label="Tutup preview"><X size={17} /></button>
               </div>
             </div>

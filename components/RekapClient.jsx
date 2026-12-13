@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Archive, FileSpreadsheet, FileText, Loader2, Pencil, Printer, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { Badge, Modal } from './ui';
 import HScroll from './HScroll';
+import BansosModal from './BansosModal';
 import { fmtDateShort, fmtDateTime } from '@/lib/utils';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { exportCsv, exportXlsx } from '@/lib/exportRekap';
@@ -18,6 +19,7 @@ export default function RekapClient({ role }) {
   const [jalur, setJalur] = useState('ALL');
   const [prog, setProg] = useState('ALL');
   const [cancelRow, setCancelRow] = useState(null);
+  const [bansosRow, setBansosRow] = useState(null);  // baris yang sedang memilih jenis Bansos (modal)
   const [delRow, setDelRow] = useState(null);       // data yang akan dihapus permanen (khusus Admin)
   const [reason, setReason] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -67,6 +69,18 @@ export default function RekapClient({ role }) {
   }
   function toggle(r, k) {
     patch(r.id, { action: 'checklist', is_akta_kelahiran: r.is_akta_kelahiran, is_ktp_ortu: r.is_ktp_ortu, is_kk: r.is_kk, [k]: !r[k] });
+  }
+  // Bansos: dicentang -> buka modal pilih jenis (belum disimpan sampai tombol Simpan). Dilepas -> data jenis dikosongkan.
+  function toggleBansos(r) {
+    if (!r.is_bansos) { setBansosRow(r); return; }
+    const n = (r.bansos_types || []).length;
+    if (n > 0 && !window.confirm(`Hapus centang Bansos untuk ${r.nama_siswa}?\n\n${n} jenis bansos yang sudah dipilih akan dikosongkan.`)) return;
+    patch(r.id, { action: 'checklist', is_akta_kelahiran: r.is_akta_kelahiran, is_ktp_ortu: r.is_ktp_ortu, is_kk: r.is_kk, is_bansos: false, bansos_types: [] });
+  }
+  async function saveBansos(list) {
+    if (!bansosRow) return false;
+    const r = bansosRow;
+    return patch(r.id, { action: 'checklist', is_akta_kelahiran: r.is_akta_kelahiran, is_ktp_ortu: r.is_ktp_ortu, is_kk: r.is_kk, is_bansos: true, bansos_types: list });
   }
   async function doCancel() {
     if (!cancelRow) return false;
@@ -136,11 +150,11 @@ export default function RekapClient({ role }) {
         <table className="min-w-full">
           <thead>
             <tr>
-              {['ID', 'Aksi', 'Jalur', 'Program', 'Nama Siswa', 'NIK Siswa', 'TTL', 'JK', 'Agama', 'Asal Sekolah', 'Alamat', 'Ayah / NIK', 'Ibu / NIK', 'Wali', 'No. HP', 'Akta', 'KTP Ortu', 'KK', 'Waktu Daftar', 'Gelombang'].map((h) => <th key={h} className="th">{h}</th>)}
+              {['ID', 'Aksi', 'Jalur', 'Akta', 'KTP Ortu', 'KK', 'Bansos', 'Jenis Bansos', 'Program', 'Nama Siswa', 'NIK Siswa', 'TTL', 'JK', 'Agama', 'Asal Sekolah', 'Alamat', 'Ayah / NIK', 'Ibu / NIK', 'Wali', 'No. HP', 'Waktu Daftar', 'Gelombang'].map((h) => <th key={h} className="th">{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {shown.length === 0 && <tr><td colSpan={20} className="p-8 text-center text-sm text-slate-500">Tidak ada data.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={22} className="p-8 text-center text-sm text-slate-500">Tidak ada data.</td></tr>}
             {shown.map((r) => {
               const cnt = [r.is_akta_kelahiran, r.is_ktp_ortu, r.is_kk].filter(Boolean).length;
               return (
@@ -160,6 +174,26 @@ export default function RekapClient({ role }) {
                     {cnt === 0 && <div className="mt-1 max-w-[230px] whitespace-normal text-[10px] text-amber-700">Centang minimal 1 persyaratan berkas untuk mencetak Bukti Pendaftaran.</div>}
                   </td>
                   <td className="td"><Badge color={r.registration_type === 'ONLINE' ? 'blue' : 'violet'}>{r.registration_type}</Badge></td>
+                  {[['is_akta_kelahiran'], ['is_ktp_ortu'], ['is_kk']].map(([k]) => (
+                    <td key={k} className="td text-center">
+                      <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={r[k]} disabled={readOnly || busyId === r.id} onChange={() => toggle(r, k)} aria-label={k} />
+                    </td>
+                  ))}
+                  <td className="td text-center">
+                    <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={!!r.is_bansos} disabled={readOnly || busyId === r.id} onChange={() => toggleBansos(r)} aria-label="Bansos" />
+                  </td>
+                  <td className="td">
+                    {r.is_bansos && (r.bansos_types || []).length > 0 ? (
+                      <>
+                        <ul className="list-disc space-y-0.5 pl-4 text-xs font-semibold">
+                          {r.bansos_types.map((t) => <li key={t} className="whitespace-nowrap">{t}</li>)}
+                        </ul>
+                        {!readOnly && <button type="button" onClick={() => setBansosRow(r)} disabled={busyId === r.id} className="mt-1 text-[11px] font-bold text-brand hover:underline">Ubah</button>}
+                      </>
+                    ) : r.is_bansos ? (
+                      !readOnly ? <button type="button" onClick={() => setBansosRow(r)} className="text-[11px] font-bold text-amber-700 hover:underline">Pilih jenis…</button> : <span className="text-slate-400">-</span>
+                    ) : <span className="text-slate-400">-</span>}
+                  </td>
                   <td className="td"><Badge color={r.program_kelas === 'TAHFIDZ' ? 'green' : 'slate'}>{r.program_kelas}</Badge></td>
                   <td className="td font-semibold">{r.nama_siswa}</td>
                   <td className="td">{r.nik_siswa}</td>
@@ -172,11 +206,6 @@ export default function RekapClient({ role }) {
                   <td className="td">{r.nama_ibu} / {r.nik_ibu}</td>
                   <td className="td">{r.wali_siswa}{r.nama_wali_lain ? ` (${r.nama_wali_lain}${r.nik_wali ? ` / ${r.nik_wali}` : ''})` : ''}</td>
                   <td className="td">{r.no_hp_wali}</td>
-                  {[['is_akta_kelahiran'], ['is_ktp_ortu'], ['is_kk']].map(([k]) => (
-                    <td key={k} className="td text-center">
-                      <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={r[k]} disabled={readOnly || busyId === r.id} onChange={() => toggle(r, k)} aria-label={k} />
-                    </td>
-                  ))}
                   <td className="td">{fmtDateTime(r.created_at)}</td>
                   <td className="td whitespace-nowrap font-semibold">{r.gelombang || <span className="font-normal text-slate-400">-</span>}</td>
                 </tr>
@@ -185,6 +214,9 @@ export default function RekapClient({ role }) {
           </tbody>
         </table>
       </HScroll>
+
+      <BansosModal open={!!bansosRow} onClose={() => setBansosRow(null)} initial={bansosRow?.bansos_types || []}
+        name={bansosRow?.nama_siswa} onSave={saveBansos} />
 
       <Modal open={!!delRow} onClose={() => setDelRow(null)} title="Hapus Data Permanen?" tone="warn">
         {delRow && (

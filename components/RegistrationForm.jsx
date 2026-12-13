@@ -15,13 +15,14 @@ import { useNavigate } from '@/lib/useNavigate';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { normalizeWaves } from '@/lib/registration';
 import SuccessPanel from './SuccessPanel';
+import BansosModal from './BansosModal';
 import { ClosedPanel, ScheduleNotice, useRegistrationGate } from './RegistrationGate';
 
 const EMPTY = {
   program_kelas: '', nama_siswa: '', nik_siswa: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: '', agama: 'ISLAM',
   asal_sekolah: '', rt: '', rw: '', jalan_dusun: '', desa_kelurahan: '', kecamatan: '', kabupaten_kota: '', kode_pos: '',
   nama_ayah: '', nik_ayah: '', nama_ibu: '', nik_ibu: '', wali_siswa: '', nama_wali_lain: '', nik_wali: '', no_hp_wali: '',
-  is_akta_kelahiran: false, is_ktp_ortu: false, is_kk: false,
+  is_akta_kelahiran: false, is_ktp_ortu: false, is_kk: false, is_bansos: false, bansos_types: [],
   gelombang: '',   // hanya dipakai mode edit (dropdown); saat daftar baru dicatat otomatis oleh server
 };
 const MAXLEN = { ...MAX_LEN, nik_siswa: 16, nik_ayah: 16, nik_ibu: 16, nik_wali: 16, no_hp_wali: 15 };
@@ -57,7 +58,7 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
   // Jadwal gelombang: hanya mengunci formulir ONLINE publik. Petugas (offline) & mode edit tidak terkunci.
   const gate = useRegistrationGate(settings, serverNow);
   const locked = !isEdit && !staff && gate.status.state !== 'open';
-  const start = initial ? { ...EMPTY, ...initial, nama_wali_lain: initial.nama_wali_lain || '', nik_wali: initial.nik_wali || '', gelombang: initial.gelombang || '' } : EMPTY;
+  const start = initial ? { ...EMPTY, ...initial, is_bansos: !!initial.is_bansos, bansos_types: initial.bansos_types || [], nama_wali_lain: initial.nama_wali_lain || '', nik_wali: initial.nik_wali || '', gelombang: initial.gelombang || '' } : EMPTY;
   const [form, setForm] = useState(start);
   const [savedForm, setSavedForm] = useState(start);
   // Pilihan dropdown Gelombang (mode edit): nama yang disetting Admin + isi yang sudah tersimpan (walau gelombangnya sudah dihapus dari setting).
@@ -72,6 +73,7 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
   const [leaving, setLeaving] = useState(false);   // petugas sedang logout
   const busy = sending || leaving || pending;      // pending = menunggu halaman tujuan / data terbaru dari server
   const [dup, setDup] = useState(null);
+  const [bansosOpen, setBansosOpen] = useState(false);
   const [done, setDone] = useState(null);
   const [serverError, setServerError] = useState('');
   const [resetKey, setResetKey] = useState(0);
@@ -382,14 +384,30 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
 
           {(staff || isEdit) && (
             <Card n="6" tone="dark" title="Checklist Kelengkapan Persyaratan" sub="Centang berkas fisik yang diserahkan bersama formulir tulis tangan">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {[['is_akta_kelahiran', 'FC Akta Kelahiran'], ['is_ktp_ortu', 'FC KTP Orang Tua'], ['is_kk', 'FC KK']].map(([k, l]) => (
                   <label key={k} className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-emerald-200 bg-white p-3.5 transition hover:border-emerald-500">
                     <input type="checkbox" className="h-5 w-5 rounded accent-emerald-600" checked={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.checked }))} />
                     <span className="text-xs font-bold text-slate-800 sm:text-sm">{l}</span>
                   </label>
                 ))}
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-emerald-200 bg-white p-3.5 transition hover:border-emerald-500">
+                  <input type="checkbox" className="h-5 w-5 rounded accent-emerald-600" checked={form.is_bansos}
+                    onChange={(e) => (e.target.checked ? setBansosOpen(true) : setForm((f) => ({ ...f, is_bansos: false, bansos_types: [] })))} />
+                  <span className="text-xs font-bold text-slate-800 sm:text-sm">Penerima Bansos</span>
+                </label>
               </div>
+              {form.is_bansos && form.bansos_types.length > 0 && (
+                <div className="rounded-2xl border border-emerald-200 bg-white p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 sm:text-sm">Jenis Bansos</span>
+                    <button type="button" onClick={() => setBansosOpen(true)} className="text-xs font-bold text-emerald-700 hover:underline">Ubah</button>
+                  </div>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm font-semibold text-slate-700">
+                    {form.bansos_types.map((t) => <li key={t}>{t}</li>)}
+                  </ul>
+                </div>
+              )}
             </Card>
           )}
 
@@ -442,6 +460,10 @@ export default function RegistrationForm({ staff = null, settings, mode = 'creat
         )}
       </Modal>
     </form>
+    {(staff || isEdit) && (
+      <BansosModal open={bansosOpen} onClose={() => setBansosOpen(false)} initial={form.bansos_types} name={form.nama_siswa}
+        onSave={async (list) => { setForm((f) => ({ ...f, is_bansos: true, bansos_types: list })); return true; }} />
+    )}
     {locked && <ClosedPanel status={gate.status} now={gate.now} settings={settings} />}
     </div>
     </div>

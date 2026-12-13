@@ -21,6 +21,7 @@ create table if not exists school_settings (
   committee_whatsapp text not null default '6285163088163',
   registration_schedule_enabled boolean not null default false,   -- true = form online hanya bisa diisi saat ada gelombang yang dibuka
   registration_waves jsonb not null default '[]'::jsonb,           -- [{"name","open_at","close_at"}] (ISO UTC), diatur Admin di Settings
+  bansos_options jsonb not null default '["PKH","BPNT/SEMBAKO","PBI-JK","PIP/KIP","ATENSI"]'::jsonb,  -- pilihan jenis bansos (diubah Admin / Penanggung Jawab)
   updated_at timestamptz not null default now()
 );
 insert into school_settings (id) values (1) on conflict (id) do nothing;
@@ -71,6 +72,8 @@ create table if not exists registrants (
   is_akta_kelahiran boolean not null default false,
   is_ktp_ortu boolean not null default false,
   is_kk boolean not null default false,
+  is_bansos boolean not null default false,          -- persyaratan Bansos dicentang
+  bansos_types jsonb not null default '[]'::jsonb,   -- jenis bansos terpilih (array teks)
 
   ukuran_baju text,                      -- ukuran seragam: Baju (atasan)
   ukuran_bawahan text,                   -- ukuran seragam: Celana/Rok

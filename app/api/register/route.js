@@ -8,6 +8,7 @@ import { readJson } from '@/lib/http';
 import { limited } from '@/lib/ratelimit';
 import { getSettings } from '@/lib/settings';
 import { getRegistrationStatus, pickWaveName } from '@/lib/registration';
+import { resolveBansos } from '@/lib/bansos';
 export const dynamic = 'force-dynamic';
 
 const DUP_COLS = 'nama_siswa,registration_id,program_kelas,created_at';
@@ -74,6 +75,15 @@ export async function POST(req) {
   const { data: dup } = await client.from('registrants').select('id').eq('nik_siswa', data.nik_siswa).maybeSingle();
   if (dup) return dupResponse();
 
+  // Bansos = bagian checklist berkas: hanya petugas (OFFLINE). Kolom baru dikirim hanya bila dicentang,
+  // sehingga pendaftaran tetap jalan walau migrasi 014 belum dijalankan.
+  let bansos = {};
+  if (user && body.is_bansos) {
+    const bs = await resolveBansos(body);
+    if (bs.error) return NextResponse.json({ error: bs.error, errors: { bansos: bs.error } }, { status: 422 });
+    bansos = bs.patch;
+  }
+
   const prefix = type === 'ONLINE' ? 'ONMB' : 'OFMB';
   const yy = currentYear2();
   const base = {
@@ -83,6 +93,7 @@ export async function POST(req) {
     is_akta_kelahiran: user ? !!body.is_akta_kelahiran : false,
     is_ktp_ortu: user ? !!body.is_ktp_ortu : false,
     is_kk: user ? !!body.is_kk : false,
+    ...bansos,
     gelombang: pickWaveName(settings, Date.now()),   // dicatat SERVER (bukan dari browser); tetap walau jadwal diubah kemudian
   };
 
@@ -108,7 +119,8 @@ export async function POST(req) {
     // (Tabrakan ID berulang 5x jatuh ke bawah sebagai kegagalan biasa, bukan dilaporkan sebagai NIK ganda.)
     if (error.code === '23505' && !/registration_id/.test(`${error.message} ${error.details || ''}`)) return dupResponse();
     console.error('POST /api/register:', error);
-    const hint = /nik_wali/.test(error.message || '') ? ' Database belum diperbarui: jalankan supabase/migrations/001_nik_wali_favicon.sql di Supabase SQL Editor.' : '';
+    const hint = /nik_wali/.test(error.message || '') ? ' Database belum diperbarui: jalankan supabase/migrations/001_nik_wali_favicon.sql di Supabase SQL Editor.'
+      : /bansos/.test(error.message || '') ? ' Database belum diperbarui: jalankan supabase/migrations/014_bansos.sql di Supabase SQL Editor.' : '';
     return NextResponse.json({ error: `Gagal menyimpan data.${hint}` }, { status: 500 });
   }
   return NextResponse.json({ registrant: publicRegistrant(saved) });

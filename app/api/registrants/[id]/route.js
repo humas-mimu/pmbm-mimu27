@@ -4,9 +4,22 @@ import { requireUser } from '@/lib/auth';
 import { cleanRegistrant } from '@/lib/validate';
 import { getSettings } from '@/lib/settings';
 import { normalizeWaves } from '@/lib/registration';
+import { resolveBansos } from '@/lib/bansos';
 export const dynamic = 'force-dynamic';
 
 const bool = (v) => !!v;
+const hasKey = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+// Bansos hanya diproses bila dikirim (is_bansos ada di body), supaya aksi lain tidak menimpa data bansos.
+async function bansosPatch(b, id) {
+  if (!hasKey(b, 'is_bansos')) return {};
+  let current = [];
+  if (b.is_bansos) {
+    const { data: cur } = await db().from('registrants').select('bansos_types').eq('id', id).maybeSingle();
+    current = cur?.bansos_types || [];
+  }
+  return resolveBansos(b, current);
+}
 
 export async function PATCH(req, { params }) {
   const auth = await requireUser(['ADMIN', 'PENANGGUNG_JAWAB', 'GURU', 'KOPERASI']);
@@ -19,9 +32,13 @@ export async function PATCH(req, { params }) {
   let patch;
 
   switch (b.action) {
-    case 'checklist':
+    case 'checklist': {
       patch = { is_akta_kelahiran: bool(b.is_akta_kelahiran), is_ktp_ortu: bool(b.is_ktp_ortu), is_kk: bool(b.is_kk) };
+      const bs = await bansosPatch(b, params.id);
+      if (bs.error) return NextResponse.json({ error: bs.error }, { status: 422 });
+      Object.assign(patch, bs.patch);
       break;
+    }
     case 'cancel':
       patch = { status: 'CANCELLED', cancel_reason: String(b.reason || '').trim().slice(0, 500) || null };
       break;
@@ -35,6 +52,9 @@ export async function PATCH(req, { params }) {
         ...data,
         is_akta_kelahiran: bool(b.is_akta_kelahiran), is_ktp_ortu: bool(b.is_ktp_ortu), is_kk: bool(b.is_kk),
       };
+      const bs = await bansosPatch(b, params.id);
+      if (bs.error) return NextResponse.json({ error: bs.error, errors: { bansos: bs.error } }, { status: 422 });
+      Object.assign(patch, bs.patch);
       // Gelombang hanya berubah bila dikirim (dropdown di form edit). Tidak dikirim = isi lama dibiarkan.
       if (Object.prototype.hasOwnProperty.call(b, 'gelombang')) {
         const g = String(b.gelombang ?? '').replace(/\s+/g, ' ').trim();
@@ -56,12 +76,23 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
   }
 
-  let { data: saved, error } = await db()
-    .from('registrants').update({ ...patch, updated_at: now }).eq('id', params.id).select().maybeSingle();
-  if (error && 'gelombang' in patch && /gelombang/.test(error.message || '')) {
-    // Migrasi 009 belum dijalankan: simpan perubahan lain dulu agar edit tidak macet.
-    const { gelombang: _skip, ...rest } = patch;
-    ({ data: saved, error } = await db().from('registrants').update({ ...rest, updated_at: now }).eq('id', params.id).select().maybeSingle());
+  // Kolom opsional (gelombang = migrasi 009, bansos = migrasi 014): bila belum ada, simpan perubahan lain dulu agar edit tidak macet.
+  // Khusus bansos yang BERISI data, jangan dibuang diam-diam: kembalikan petunjuk menjalankan migrasi.
+  const work = { ...patch };
+  let saved = null;
+  let error = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    ({ data: saved, error } = await db().from('registrants').update({ ...work, updated_at: now }).eq('id', params.id).select().maybeSingle());
+    if (!error) break;
+    const msg = error.message || '';
+    if ('gelombang' in work && /gelombang/.test(msg)) { delete work.gelombang; continue; }
+    if ('is_bansos' in work && /bansos/.test(msg)) {
+      if (work.is_bansos) {
+        return NextResponse.json({ error: 'Database belum diperbarui: jalankan supabase/migrations/014_bansos.sql di Supabase SQL Editor.' }, { status: 500 });
+      }
+      delete work.is_bansos; delete work.bansos_types; continue;
+    }
+    break;
   }
   if (error) {
     if (error.code === '23505') {

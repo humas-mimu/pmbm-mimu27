@@ -1,4 +1,5 @@
 'use client';
+import ClearButton from './ClearButton';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, FileSpreadsheet, FileText, Loader2, Plus, Ruler, Save, Search, X } from 'lucide-react';
 import { Modal } from './ui';
@@ -261,7 +262,8 @@ export default function UkuranClient({ role }) {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search size={15} className="absolute left-3 top-3 text-slate-400" />
-            <input data-keep-edits className="input !pl-9 up" placeholder="Cari nama siswa / NIK / ID pendaftaran" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input data-keep-edits className="input !pl-9 !pr-9 up" placeholder="Cari nama siswa / NIK / ID pendaftaran" value={q} onChange={(e) => setQ(e.target.value)} />
+            <ClearButton data-keep-edits show={!!q} onClear={() => setQ('')} />
           </div>
           <select data-keep-edits className={sel} value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="ALL">Semua Data</option><option value="EMPTY">Belum Diisi</option><option value="FILLED">Sudah Diisi</option>

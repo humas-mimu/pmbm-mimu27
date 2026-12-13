@@ -5,6 +5,7 @@ import { Archive, FileSpreadsheet, FileText, Loader2, Pencil, Printer, RotateCcw
 import { Badge, Modal } from './ui';
 import HScroll from './HScroll';
 import BansosModal from './BansosModal';
+import ClearButton from './ClearButton';
 import { saveReturnState, takeReturnState } from '@/lib/returnState';
 import { fmtDateShort, fmtDateTime } from '@/lib/utils';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
@@ -133,7 +134,8 @@ export default function RekapClient({ role }) {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search size={15} className="absolute left-3 top-3 text-slate-400" />
-            <input className="input !pl-9 up" placeholder="Cari nama siswa / NIK / ID pendaftaran" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input !pl-9 !pr-9 up" placeholder="Cari nama siswa / NIK / ID pendaftaran" value={q} onChange={(e) => setQ(e.target.value)} />
+            <ClearButton show={!!q} onClear={() => setQ('')} />
           </div>
           <select className={sel} value={jalur} onChange={(e) => setJalur(e.target.value)}>
             <option value="ALL">Semua Jalur</option><option value="ONLINE">Online</option><option value="OFFLINE">Offline</option>

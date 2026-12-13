@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Ban, CheckCircle2, Eye, Loader2, Printer, RefreshCw, Search, Wallet, X, ArrowLeft, Check } from 'lucide-react';
 import SettlementSheet from './SettlementSheet';
+import ClearButton from './ClearButton';
 import { Modal } from './ui';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { formatRupiah } from '@/lib/pricing';
@@ -157,7 +158,7 @@ export default function SettlementClient({ settings, role = 'GURU' }) {
       </div>
 
       <div className="card space-y-3 !p-4">
-        <div className="relative max-w-xl"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input className="input !pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari ID pendaftaran atau nama siswa" /></div>
+        <div className="relative max-w-xl"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input className="input !pl-9 !pr-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari ID pendaftaran atau nama siswa" /><ClearButton show={!!query} onClear={() => setQuery('')} /></div>
         <div className="text-xs text-slate-500">Menampilkan {shown.length} dari {(rows || []).length} pendaftar aktif.</div>
       </div>
 
